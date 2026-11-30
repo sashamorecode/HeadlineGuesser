@@ -2,7 +2,7 @@
 
 A daily news game. Five real headlines, 30 seconds each: guess the day each one ran with a slider or a calendar. Each headline scores up to 200 points (1,000 a day), falling to zero at three years off. Same puzzle for everyone, a new one every day at local midnight. Share your result as an emoji grid.
 
-The page is styled as a newspaper front page, and Scoop, a small frog reporter, hops around the page and reacts to your guesses. Tap Scoop for tips.
+The page is styled as a newspaper front page, and Scoop, a pixel-art frog reporter, hops around the page and reacts to your guesses. Tap Scoop for tips.
 
 Headlines come from the [News Category Dataset](https://www.kaggle.com/datasets/rmisra/news-category-dataset) (HuffPost, 2012 to 2022).
 

@@ -7,7 +7,8 @@ const SITE_URL = location.origin + location.pathname;
 const SECONDS = 30;
 const MAX_POINTS = 200; // per story, 1,000 per edition
 
-let D = null; // { h: [[headline, secret]], daily: [[i, ...]] }
+let D = null;
+let CREDITS = 'Headlines: HuffPost via the Kaggle News Category Dataset (R. Misra).'; // { h: [[headline, secret]], daily: [[i, ...]] }
 const app = document.getElementById('app');
 
 // ---------- helpers ----------
@@ -108,13 +109,12 @@ function untilMidnight() {
 const daysOff = (g, actual) => Math.round(Math.abs(Date.parse(g) - Date.parse(actual)) / 864e5);
 const points = off => Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095)); // zero at 3 years off
 const square = off => off <= 30 ? '🟩' : off <= 180 ? '🟨' : off <= 730 ? '🟧' : '🟥';
-const verdict = off => off <= 7 ? 'Front-page scoop' : off <= 30 ? 'Right on deadline' : off <= 180 ? 'Close enough to print' : off <= 730 ? 'Needs a correction' : 'Retraction issued';
 
 // ---------- masthead ----------
 function masthead() {
   const n = puzzleNumber();
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  document.getElementById('edition').innerHTML = `<span>No. ${n}</span><span>${today}</span><span>5 stories · 30 sec. each</span>`;
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  document.getElementById('edition').innerHTML = `<span>No. ${n}</span><span>${today}</span>`;
 }
 
 // ---------- stats ----------
@@ -140,12 +140,12 @@ function showStats(highlight) {
   const max = Math.max(1, ...s.dist);
   const dlg = document.getElementById('stats');
   dlg.innerHTML = `<div class="press-card">
-    <div class="toprow"><h2 id="statsTitle" class="card-title">Press card</h2><button class="btn ghost small" id="closeStats" type="button">Close</button></div>
-    <div class="stats4"><div><b>${s.played}</b><span>Editions</span></div><div><b>${s.played ? Math.round(s.total / s.played) : 0}</b><span>Avg score</span></div>
-    <div><b>${streak}</b><span>Day streak</span></div><div><b>${s.high}</b><span>Best score</span></div></div>
-    <div><div class="kicker">Scores filed</div><div class="dist">${BUCKETS.map((l, k) =>
+    <div class="toprow"><h2 id="statsTitle" class="card-title">Stats</h2><button class="btn ghost small" id="closeStats" type="button">Close</button></div>
+    <div class="stats4"><div><b>${s.played}</b><span>Played</span></div><div><b>${s.played ? Math.round(s.total / s.played) : 0}</b><span>Avg score</span></div>
+    <div><b>${streak}</b><span>Streak</span></div><div><b>${s.high}</b><span>Best score</span></div></div>
+    <div><div class="dist">${BUCKETS.map((l, k) =>
       `<span>${l}</span><span class="bar ${highlight === k ? 'now' : ''}" style="width:${Math.max(8, 100 * s.dist[k] / max)}%">${s.dist[k]}</span>`).join('')}</div></div>
-    <p class="fine-print">Saved on this device only.</p></div>`;
+    <p class="credits">${esc(CREDITS)}</p></div>`;
   dlg.querySelector('#closeStats').onclick = () => dlg.close();
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 }
@@ -157,19 +157,12 @@ function home() {
   const n = puzzleNumber();
   const st = store('dash:' + n);
   const score = st?.guesses?.reduce((t, g) => t + g.pts, 0) || 0;
-  const cta = st?.done ? 'Read your final edition' : st?.guesses?.length ? `Back to the newsroom · story ${Math.min(5, st.guesses.length + 1)} of 5` : "Start today's edition";
+  const cta = st?.done ? 'See results' : st?.guesses?.length ? 'Continue' : 'Start';
   app.innerHTML = `<article class="front">
-    <div class="kicker">Today's assignment</div>
-    <h1 class="banner">Five stories. Thirty seconds each. When did they break?</h1>
-    <p class="deck">Every headline here really ran, somewhere between ${firstYear()} and ${lastYear()}. Pin each one to its date before the deadline hits.</p>
-    ${st?.done ? `<div class="scoreline">You filed <b>${score}</b> of 1,000 today. ${st.guesses.map(g => square(g.off)).join('')}</div>` : ''}
+    <h1 class="banner">When did it run?</h1>
+    <p class="deck">5 headlines · 30 seconds each</p>
+    ${st?.done ? `<div class="scoreline"><b>${score}</b> / 1000 &nbsp;${st.guesses.map(g => square(g.off)).join('')}</div>` : ''}
     <a class="btn big-btn" href="#play">${cta}</a>
-    <div class="columns">
-      <section><h3>The story</h3><p>A real headline lands on your desk. The clock starts the moment you read it.</p></section>
-      <section><h3>The dateline</h3><p>Drag the slider for the year, then nail the day with the calendar or the nudge keys.</p></section>
-      <section><h3>The score</h3><p>Up to 200 points a story. Within a month earns a 🟩. Three years off earns nothing.</p></section>
-    </div>
-    <p class="fine-print">Everyone gets the same five stories. A new edition goes to press at midnight.</p>
   </article>`;
 }
 
@@ -191,13 +184,13 @@ function setRange(range) {
 
 const y1short = y => (lastYear() - firstYear() < 30 ? "'" + String(y).slice(2) : y);
 const pickerHTML = label => `<form id="f" class="picker">
-  <div class="readout"><span class="readout-label">Filed on</span><span id="readout" aria-live="polite"></span></div>
+  <div class="readout"><span id="readout" aria-live="polite"></span></div>
   <div class="slider-wrap">
     <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
     <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">${y1short(y)}</span>`).join('')}</div>
   </div>
-  <div class="calrow"><label for="d">Exact date</label>
-    <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required>
+  <div class="calrow">
+    <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Exact date">
   </div>
   <div class="fine">
     <button type="button" class="nudge" data-m="-1" aria-label="One month earlier">−1 mo</button>
@@ -242,7 +235,7 @@ function play() {
   const st = store(key) || { guesses: [], startedAt: null, done: false, pending: false };
   const save = () => store(key, st);
   const total = () => st.guesses.reduce((t, g) => t + g.pts, 0);
-  const header = k => `<div class="storybar"><span class="kicker">Story ${k + 1} of 5</span><span class="tally">${total()} pts</span></div>`;
+  const header = k => `<div class="storybar"><span class="kicker">${k + 1} / 5</span><span class="tally">${total()} pts</span></div>`;
 
   if (st.done) return results();
   if (st.pending) return revealStep();
@@ -253,12 +246,12 @@ function play() {
   if (fresh) { st.startedAt = Date.now(); save(); }
   app.innerHTML = `<article class="desk">
     ${header(k)}
-    <div class="deadline" id="timer"><span class="deadline-label">Deadline</span><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
+    <div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
     <h1 class="story">${esc(headline(i))}</h1>
     ${pickerHTML('File it')}
   </article>`;
   wirePicker(midDate());
-  if (fresh) Frog.say(k === 0 ? 'Hot off the wire! Go!' : 'Next story, chief!');
+  if (fresh) Frog.say(k === 0 ? 'Go!' : 'Next!', 1200);
   let submitted = false, warned = false;
   const submit = async timedOut => {
     if (submitted) return;
@@ -294,12 +287,10 @@ function play() {
       ${header(k)}
       <h1 class="story"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a></h1>
       <div class="verdict">
-        <div class="stamp ${g.off <= 30 ? 'good' : ''}"><small>${g.timedOut ? 'Missed deadline' : 'Fact-checked'}</small>${fmtShort(r.date)}</div>
-        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${verdict(g.off)}</div></div>
+        <div class="stamp ${g.off <= 30 ? 'good' : ''}"><small>${g.timedOut ? 'Too late' : 'Ran on'}</small>${fmtShort(r.date)}</div>
+        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${square(g.off)} ${plural(g.off, 'day')} off</div></div>
       </div>
-      <dl class="ledger"><dt>Ran on</dt><dd>${fmt(r.date)}</dd><dt>You filed</dt><dd>${fmt(g.g)}</dd><dt>Off by</dt><dd>${square(g.off)} ${plural(g.off, 'day')}</dd></dl>
-      <button id="next" class="btn" type="button">${last ? 'Go to press' : `Next story (${k + 2} of 5)`}</button>
-      ${last ? '' : '<p class="fine-print">The clock starts when the next story appears.</p>'}
+      <button id="next" class="btn" type="button">${last ? 'Results' : 'Next'}</button>
     </article>`;
     const btn = document.getElementById('next');
     btn.focus({ preventScroll: true });
@@ -316,17 +307,15 @@ function play() {
     const answers = await Promise.all(ids.map(reveal));
     const text = `Headliner No. ${n} · ${score}/1000\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
     app.innerHTML = `<article class="desk">
-      <div class="kicker">Final edition · No. ${n}</div>
-      <h1 class="banner">${score >= 800 ? 'Reporter of the Year!' : score >= 500 ? 'A solid day on the beat' : score >= 250 ? 'Some stories need corrections' : 'The fact-checkers are worried'}</h1>
-      <div class="final-score"><b>${score}</b><span>of 1,000 points</span></div>
+      <div class="final-score"><b>${score}</b><span>/ 1000</span></div>
       <ol class="clips">${ids.map((i, k) => {
         const g = st.guesses[k], r = answers[k];
         return `<li><span class="sq">${square(g.off)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a>
-          <div class="clip-meta">Ran ${fmtShort(r.date)} · off by ${plural(g.off, 'day')} · +${g.pts}</div></div></li>`;
+          <div class="clip-meta">${fmtShort(r.date)} · +${g.pts}</div></div></li>`;
       }).join('')}</ol>
-      <div class="share" id="shareText">${esc(text)}</div>
-      <div class="row"><button id="shareBtn" class="btn" type="button">Share result</button><button class="btn ghost" id="statsBtn2" type="button">Press card</button></div>
-      <p class="fine-print">Next edition in ${untilMidnight()}. 🟩 within a month · 🟨 6 months · 🟧 2 years · 🟥 further</p>
+      <div class="share" id="shareText" hidden>${esc(text)}</div>
+      <div class="row"><button id="shareBtn" class="btn" type="button">Share</button><button class="btn ghost" id="statsBtn2" type="button">Stats</button></div>
+      <p class="fine-print">Next in ${untilMidnight()}</p>
     </article>`;
     document.getElementById('statsBtn2').onclick = () => showStats(bucketOf(score));
     document.getElementById('shareBtn').onclick = async e => {
@@ -334,8 +323,9 @@ function play() {
       try {
         if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text });
         else { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
-        Frog.say('Extra! Extra!');
+        Frog.say('Extra!');
       } catch (err) {
+        document.getElementById('shareText').hidden = false;
         const range = document.createRange(); range.selectNodeContents(document.getElementById('shareText'));
         const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
         btn.textContent = 'Press Ctrl+C to copy';
@@ -344,15 +334,65 @@ function play() {
   }
 }
 
+// ---------- Scoop's pixel art ----------
+// Each frame is a fill grid; a 1px ink outline is added around it automatically.
+// G green, D dark green, L belly, W eye white, P pupil, S cheek, H hat, R hat band, C press card.
+const FROG_BODY = [
+  '.......HHHH.......',
+  '.......HHCC.......',
+  '.......RRRR.......',
+  '.GGGG.HHHHHH.GGGG.',
+  'GWWPGGGGGGGGGGWWPG',
+  'GWWPGGGGGGGGGGWWPG',
+  '.GGGGGGGGGGGGGGGG.',
+  'GGSGGGGGGGGGGGGSGG',
+  'GGGGGGGGGGGGGGGGGG',
+  'GGGGLLLLLLLLLLGGGG',
+  'DGGLLLLLLLLLLLLGGD',
+];
+const FROG_SIT = ['DDGGLLLLLLLLLLGGDD', 'DDDGGGGGGGGGGGGDDD', '.DDD..DD..DD..DDD.'];
+const FROG_HOP = ['.DGGLLLLLLLLLLGGD.', 'D.DGGGGGGGGGGGGD.D', 'D................D'];
+// Mouths sit on rows 7 and 8 of the body. M ink, O open mouth.
+const FROG_MOUTHS = {
+  calm:  ['.....M......M.....', '......MMMMMM......'],
+  happy: ['.....M......M.....', '.....MOOOOOOM.....'],
+  sad:   ['......MMMMMM......', '.....M......M.....'],
+  panic: ['........MM........', '.......MOOM.......'],
+};
+const PIX = { G: 'var(--frog)', D: 'var(--frog-dark)', L: 'var(--frog-belly)', W: '#fff', P: '#1b1a17', S: '#e88a8a', H: 'var(--hat)', R: 'var(--red)', C: '#fff', M: '#1b1a17', O: '#7a1f1f', K: '#1b1a17', B: '#6fb7ff' };
+
+function pixelRects(rows, dx = 1, dy = 1) {
+  let out = '';
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c !== '.') out += `<rect x="${x + dx}" y="${y + dy}" width="1.02" height="1.02" fill="${PIX[c]}"/>`;
+  }));
+  return out;
+}
+function outlined(rows) {
+  const h = rows.length, w = rows[0].length, filled = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] !== '.';
+  const ink = Array.from({ length: h + 2 }, (_, y) => Array.from({ length: w + 2 }, (_, x) => {
+    const fx = x - 1, fy = y - 1;
+    if (filled(fx, fy)) return '.';
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => filled(fx + a, fy + b)) ? 'K' : '.';
+  }).join(''));
+  return pixelRects(ink, 0, 0) + pixelRects(rows);
+}
+function frogSVG() {
+  const mouths = Object.entries(FROG_MOUTHS).map(([mood, rows]) => `<g class="mouth m-${mood}">${pixelRects(rows, 1, 8)}</g>`).join('');
+  return `<g class="f-sit">${outlined([...FROG_BODY, ...FROG_SIT])}</g><g class="f-hop">${outlined([...FROG_BODY, ...FROG_HOP])}</g>${mouths}` +
+    `<g class="sweat"><rect x="18" y="1" width="1" height="1" fill="${PIX.B}"/><rect x="18" y="2" width="1" height="2" fill="${PIX.B}"/></g>`;
+}
+
 // ---------- Scoop, the frog reporter ----------
 const Frog = (() => {
   const el = document.getElementById('frog');
   const body = el.querySelector('.frog-body');
+  body.innerHTML = frogSVG();
   const bubble = el.querySelector('.bubble');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SIZE = 64;
+  const SIZE = 80;
   let x = 0, y = 0, busy = false, timer = null, bubbleTimer = null, facing = 1;
-  const TIPS = ['Ribbit. Check the year first, then the day.', 'Election years are loud. Use them.', 'I only eat fresh news. And flies.', 'Pro tip: the nudge keys save seconds.', 'Every headline here really ran!', 'Croak. That one smells like 2016.'];
+  const TIPS = ['Ribbit!', 'Year first, then day.', 'All real headlines!', 'Croak.', 'Smells like 2016.'];
 
   const bounds = () => ({ w: innerWidth - SIZE - 8, h: innerHeight - SIZE - 12 });
   const place = () => { el.style.transform = `translate(${x}px, ${y}px)`; };
@@ -422,18 +462,18 @@ const Frog = (() => {
 
   function react(off, timedOut) {
     el.dataset.mood = off <= 30 ? 'happy' : off <= 730 ? 'calm' : 'sad';
-    if (timedOut) say('Stop the presses! Too late!');
-    else if (off <= 7) { say('SCOOP! Pulitzer material!'); jump(3, 60); }
-    else if (off <= 30) { say('Nice! Right on deadline.'); jump(2); }
-    else if (off <= 180) say('Close enough to print.');
-    else if (off <= 730) say('Hmm. Needs a correction.');
-    else say('Croak... retraction time.');
+    if (timedOut) say('Too late!');
+    else if (off <= 7) { say('SCOOP!'); jump(3, 60); }
+    else if (off <= 30) { say('Nice!'); jump(2); }
+    else if (off <= 180) say('Close!');
+    else if (off <= 730) say('Hmm.');
+    else say('Croak…');
     setTimeout(() => { el.dataset.mood = 'calm'; }, 3500);
   }
 
   async function panic() {
     el.dataset.mood = 'panic';
-    say('Ten seconds! Ribbit!!', 2000);
+    say('10 sec!', 1600);
     if (!still && !busy) {
       const { w, h } = bounds();
       await runTo(Math.random() * w, h, 2.2);
@@ -449,7 +489,7 @@ const Frog = (() => {
     el.addEventListener('click', poke);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); poke(); } });
     addEventListener('resize', () => { const b = bounds(); x = Math.min(x, b.w); y = Math.min(y, b.h); place(); });
-    if (!still) setTimeout(async () => { await runTo(w * 0.6, h); say("Hi! I'm Scoop. Tap me for tips."); wander(); }, 600);
+    if (!still) setTimeout(async () => { await runTo(w * 0.6, h); say("Hi, I'm Scoop!"); wander(); }, 600);
     else say("Hi! I'm Scoop.");
   }
 
@@ -474,7 +514,7 @@ fetch('data/headlines.json')
     D = loadData(d);
     setRange(D.range);
     if (D.attribution.length) {
-      document.querySelector('.colophon').textContent = `${D.attribution.join(' · ')}. Scoop the frog is our staff reporter.`;
+      CREDITS = D.attribution.join(' · ');
     }
     route();
   })
