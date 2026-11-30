@@ -246,9 +246,9 @@ function play() {
   if (fresh) { st.startedAt = Date.now(); save(); }
   app.innerHTML = `<article class="desk">
     ${header(k)}
-    <div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
     <h1 class="story">${esc(headline(i))}</h1>
     ${pickerHTML('File it')}
+    <div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
   </article>`;
   wirePicker(midDate());
   if (fresh) Frog.say(k === 0 ? 'Go!' : 'Next!', 1200);
