@@ -104,3 +104,12 @@ input[type=range]:focus-visible{outline:3px solid var(--marker);outline-offset:4
 .submit-guess{align-self:flex-start}
 @media (max-width:420px){.ticks span:nth-child(even){visibility:hidden}}
 @media (prefers-reduced-motion:reduce){input[type=range]::-webkit-slider-thumb{transition:none}}
+
+/* 30-second timer */
+.timer{position:relative;height:28px;border-radius:14px;background:var(--line);overflow:hidden}
+.timer-fill{position:absolute;inset:0;background:var(--ink);transform-origin:left center;will-change:transform}
+.timer.urgent .timer-fill{background:var(--bad)}
+.timer-num{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-weight:600;font-size:14px;color:var(--bg);mix-blend-mode:difference;font-variant-numeric:tabular-nums}
+.timer.urgent .timer-num{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.timer.urgent .timer-num{animation:none}}

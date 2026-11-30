@@ -3,7 +3,6 @@
 
 const LINK_PREFIX = 'https://www.huffpost.com/entry/';
 const LAUNCH = [2026, 10, 30]; // puzzle #1 is 30 Nov 2026 (month is 0-based)
-const MAX_TRIES = 4;
 const SITE_URL = location.origin + location.pathname;
 const PRACTICE = { 'order-easy': [2, 'Easy'], 'order-medium': [3, 'Medium'], 'order-hard': [5, 'Hard'], 'order-ultra': [7, 'Ultra'] };
 
@@ -62,37 +61,41 @@ function itemHTML(i, k, show) {
 }
 const renumber = list => [...list.children].forEach((li, k) => { li.querySelector('.grip').textContent = k + 1; });
 
-// ---------- stats ----------
-const blankStats = () => ({ played: 0, wins: 0, streak: 0, best: 0, lastWon: 0, dist: [0, 0, 0, 0, 0] });
+// ---------- scoring ----------
+const SECONDS = 30;
+const MAX_POINTS = 200; // per headline, 1,000 per daily round
+const daysOff = (g, actual) => Math.round(Math.abs(Date.parse(g) - Date.parse(actual)) / 864e5);
+const points = off => Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095)); // zero at 3 years off
+const square = off => off <= 30 ? '🟩' : off <= 180 ? '🟨' : off <= 730 ? '🟧' : '🟥';
+const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
 
-function recordResult(n, won, tries) {
-  const s = store('stats') || blankStats();
+// ---------- stats ----------
+const BUCKETS = ['800+', '600–799', '400–599', '200–399', '0–199'];
+const bucketOf = score => score >= 800 ? 0 : score >= 600 ? 1 : score >= 400 ? 2 : score >= 200 ? 3 : 4;
+const blankStats = () => ({ played: 0, total: 0, high: 0, streak: 0, best: 0, last: 0, dist: [0, 0, 0, 0, 0] });
+
+function recordResult(n, score) {
+  let s = store('stats2') || blankStats();
   s.played++;
-  if (won) {
-    s.wins++;
-    s.streak = s.lastWon === n - 1 ? s.streak + 1 : 1;
-    s.lastWon = n;
-    s.best = Math.max(s.best, s.streak);
-    s.dist[tries - 1]++;
-  } else {
-    s.streak = 0;
-    s.dist[MAX_TRIES]++;
-  }
-  store('stats', s);
+  s.total += score;
+  s.high = Math.max(s.high, score);
+  s.streak = s.last === n - 1 ? s.streak + 1 : 1;
+  s.best = Math.max(s.best, s.streak);
+  s.last = n;
+  s.dist[bucketOf(score)]++;
+  store('stats2', s);
 }
 
 function showStats(highlight) {
-  const s = store('stats') || blankStats();
-  const n = puzzleNumber();
-  const streak = s.lastWon >= n - 1 ? s.streak : 0;
+  const s = store('stats2') || blankStats();
+  const streak = s.last >= puzzleNumber() - 1 ? s.streak : 0;
   const max = Math.max(1, ...s.dist);
-  const labels = ['1', '2', '3', '4', 'X'];
   const dlg = document.getElementById('stats');
   dlg.innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
     <div class="toprow"><h2 id="statsTitle" style="margin:0;font-family:var(--display)">Your stats</h2><button class="ghost" id="closeStats" type="button">Close</button></div>
-    <div class="stats4"><div><b>${s.played}</b><span>Played</span></div><div><b>${s.played ? Math.round(100 * s.wins / s.played) : 0}</b><span>Win %</span></div>
-    <div><b>${streak}</b><span>Streak</span></div><div><b>${s.best}</b><span>Best streak</span></div></div>
-    <div><div class="section-label" style="margin-bottom:8px">TRIES TO SOLVE</div><div class="dist">${labels.map((l, k) =>
+    <div class="stats4"><div><b>${s.played}</b><span>Played</span></div><div><b>${s.played ? Math.round(s.total / s.played) : 0}</b><span>Avg score</span></div>
+    <div><b>${streak}</b><span>Streak</span></div><div><b>${s.high}</b><span>Best score</span></div></div>
+    <div><div class="section-label" style="margin-bottom:8px">DAILY SCORES</div><div class="dist">${BUCKETS.map((l, k) =>
       `<span>${l}</span><span class="bar ${highlight === k ? 'now' : ''}" style="width:${Math.max(8, 100 * s.dist[k] / max)}%">${s.dist[k]}</span>`).join('')}</div></div>
     <p class="lede" style="font-size:14px">Stats are saved on this device only.</p></div>`;
   dlg.querySelector('#closeStats').onclick = () => dlg.close();
@@ -104,60 +107,105 @@ document.getElementById('stats').addEventListener('click', e => { if (e.target.i
 // ---------- home ----------
 function home() {
   const n = puzzleNumber();
-  const st = store('daily:' + n);
-  const status = st?.done ? (st.won ? `Solved in ${st.tries.length}/${MAX_TRIES}` : 'Missed today') : 'Not played yet';
+  const st = store('dash:' + n);
+  const status = st?.done ? `Scored ${st.guesses.reduce((t, g) => t + g.pts, 0)} / 1,000` : st?.guesses?.length ? `In progress · ${st.guesses.length} of 5 done` : 'Not played yet';
   app.innerHTML = `<div class="wrap" style="gap:16px">
-    <h1>Put today's headlines in the order they ran.</h1>
-    <p class="lede">Five real headlines from 2012 to 2022. ${MAX_TRIES} tries. Same puzzle for everyone, new one at midnight.</p>
+    <h1>Five headlines. Thirty seconds each. When did they run?</h1>
+    <p class="lede">Real headlines from 2012 to 2022. Same puzzle for everyone, new one at midnight.</p>
     <nav class="modes">
-      <a class="mode daily" href="#daily"><div><b>Daily #${n}</b><small>${status}</small></div><span class="tag">Play →</span></a>
-      <div class="section-label">PRACTICE · UNLIMITED</div>
+      <a class="mode daily" href="#daily"><div><b>Daily #${n}</b><small>${status}</small></div><span class="tag">${st?.done ? 'Results →' : 'Play →'}</span></a>
+      <div class="section-label">PRACTICE · UNTIMED · UNLIMITED</div>
       <a class="mode" href="#guess"><div><b>Date Guesser</b><small>Guess the day one headline ran</small></div><span class="tag">1 headline</span></a>
       ${Object.entries(PRACTICE).map(([k, [c, l]]) => `<a class="mode" href="#${k}"><div><b>Order ${l}</b><small>Drag headlines into the order they ran</small></div><span class="tag">${c} headlines</span></a>`).join('')}
     </nav></div>`;
 }
 
-// ---------- daily ----------
+// ---------- daily: 5 timed date guesses ----------
+let tick = null;
+const stopTimer = () => { if (tick) cancelAnimationFrame(tick); tick = null; };
+
 function daily() {
+  stopTimer();
   const n = puzzleNumber();
-  const key = 'daily:' + n;
-  const st = store(key) || { order: [...puzzleFor(n)], tries: [], done: false, won: false };
-  if (!Array.isArray(st.order) || st.order.length !== puzzleFor(n).length) Object.assign(st, { order: [...puzzleFor(n)], tries: [], done: false, won: false });
+  const key = 'dash:' + n;
+  const ids = puzzleFor(n);
+  const st = store(key) || { guesses: [], startedAt: null, done: false, pending: false };
+  const save = () => store(key, st);
+  const total = () => st.guesses.reduce((t, g) => t + g.pts, 0);
 
+  if (st.done) return results();
+  if (st.pending) return revealStep();
+
+  // Ask the current headline. The start time is saved, so a reload does not reset the clock.
+  const k = st.guesses.length, i = ids[k];
+  if (!st.startedAt) { st.startedAt = Date.now(); save(); }
   app.innerHTML = `<div class="card" id="card">
-    <div class="toprow"><div class="dateline">DAILY #${n} · OLDEST AT TOP</div><div class="dateline" id="left"></div></div>
-    <ol class="sort" id="list"></ol>
-    <div class="tries" id="tries"></div>
-    <p class="msg" id="msg"></p>
-    <div id="after"></div>
-    <div class="row" id="controls"><button id="sub" type="button">Submit order</button><a class="btn ghost" href="#home">All games</a></div></div>`;
-  const list = document.getElementById('list');
-  const card = document.getElementById('card');
-  const msg = document.getElementById('msg');
-  let sortable = null;
+    <div class="toprow"><div class="dateline">DAILY #${n} · HEADLINE ${k + 1} OF 5</div><div class="dateline">SCORE ${total()}</div></div>
+    <div class="timer" id="timer"><div class="timer-fill" id="timerFill"></div><span class="timer-num" id="timerNum">${SECONDS}</span></div>
+    <h2 class="headline">${esc(D.h[i][0])}</h2>
+    ${pickerHTML('Lock in guess')}</div>`;
+  wirePicker('2017-07-01');
+  let submitted = false;
+  const submit = timedOut => {
+    if (submitted) return;
+    submitted = true;
+    stopTimer();
+    const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
+    const r = reveal(i), off = daysOff(g, r.date);
+    st.guesses.push({ g, off, pts: points(off), timedOut });
+    st.startedAt = null;
+    st.pending = true;
+    save();
+    revealStep();
+  };
+  document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); submit(false); });
 
-  const squares = t => t.map(ok => ok ? '🟩' : '🟥').join('');
-  function paint() {
-    const last = st.tries[st.tries.length - 1];
-    list.innerHTML = st.order.map((i, k) => itemHTML(i, k, st.done)).join('');
-    if (last) [...list.children].forEach((li, k) => li.classList.add(last[k] ? 'right' : 'wrong'));
-    document.getElementById('tries').innerHTML = st.tries.map(squares).map(s => `<span>${s}</span>`).join('');
-    document.getElementById('left').textContent = st.done ? '' : `${MAX_TRIES - st.tries.length} ${MAX_TRIES - st.tries.length === 1 ? 'TRY' : 'TRIES'} LEFT`;
-    if (st.done) finish();
+  const fill = document.getElementById('timerFill'), num = document.getElementById('timerNum'), timer = document.getElementById('timer');
+  const frame = () => {
+    const left = Math.max(0, SECONDS - (Date.now() - st.startedAt) / 1000);
+    fill.style.transform = `scaleX(${left / SECONDS})`;
+    num.textContent = Math.ceil(left);
+    timer.classList.toggle('urgent', left <= 10);
+    if (left <= 0) return submit(true);
+    tick = requestAnimationFrame(frame);
+  };
+  frame();
+
+  function revealStep() {
+    const k = st.guesses.length - 1, i = ids[k], g = st.guesses[k], r = reveal(i);
+    const last = st.guesses.length === ids.length;
+    app.innerHTML = `<div class="card ${g.off <= 30 ? 'ok' : ''}">
+      <div class="toprow"><div class="dateline">DAILY #${n} · HEADLINE ${k + 1} OF 5</div><div class="dateline">SCORE ${total()}</div></div>
+      <h2 class="headline"><a class="read" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(D.h[i][0])}</a></h2>
+      ${g.timedOut ? '<p class="msg no">Time ran out. Your pick was locked in.</p>' : ''}
+      <div class="big"><mark>+${g.pts}</mark> pts</div>
+      <dl class="stat"><dt>Ran on</dt><dd>${fmt(r.date)}</dd><dt>You said</dt><dd>${fmt(g.g)}</dd><dt>Off by</dt><dd>${square(g.off)} ${plural(g.off, 'day')}</dd></dl>
+      <div class="row"><button id="next" type="button">${last ? 'See results' : `Next headline (${k + 2} of 5)`}</button></div>
+      <p class="lede" style="font-size:14px">${last ? '' : 'The 30-second clock starts when the next headline appears.'}</p></div>`;
+    const btn = document.getElementById('next');
+    btn.focus();
+    btn.onclick = () => {
+      st.pending = false;
+      if (last) { st.done = true; save(); recordResult(n, total()); }
+      else save();
+      daily();
+    };
   }
 
-  function finish() {
-    if (sortable) sortable.option('disabled', true);
-    list.classList.add('revealed');
-    document.getElementById('sub').hidden = true;
-    msg.className = 'msg ' + (st.won ? 'ok' : 'no');
-    msg.textContent = st.won ? `Solved in ${st.tries.length} ${st.tries.length === 1 ? 'try' : 'tries'}.` : 'Out of tries. Here is the real order.';
-    const text = `Headliner #${n} ${st.won ? st.tries.length : 'X'}/${MAX_TRIES}\n${st.tries.map(squares).join('\n')}\n${SITE_URL}`;
-    document.getElementById('after').innerHTML = `<div style="display:flex;flex-direction:column;gap:12px">
+  function results() {
+    const score = total();
+    const text = `Headliner #${n} · ${score}/1000\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
+    app.innerHTML = `<div class="card">
+      <div class="dateline">DAILY #${n} · RESULTS</div>
+      <div class="big"><mark>${score}</mark> / 1,000</div>
+      <ol class="sort revealed">${ids.map((i, k) => {
+        const g = st.guesses[k], r = reveal(i);
+        return `<li><span class="grip">${square(g.off)}</span><div class="txt">${esc(D.h[i][0])}<div class="meta">Ran ${fmt(r.date)} · off by ${plural(g.off, 'day')} · +${g.pts} · <a class="read" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Read</a></div></div></li>`;
+      }).join('')}</ol>
       <div class="share" id="shareText">${esc(text)}</div>
-      <div class="row"><button id="shareBtn" type="button">Share result</button><button class="ghost" id="statsBtn2" type="button">Stats</button></div>
-      <p class="lede" style="font-size:14px">Next puzzle in ${untilMidnight()}.</p></div>`;
-    document.getElementById('statsBtn2').onclick = () => showStats(st.won ? st.tries.length - 1 : MAX_TRIES);
+      <div class="row"><button id="shareBtn" type="button">Share result</button><button class="ghost" id="statsBtn2" type="button">Stats</button><a class="btn ghost" href="#home">All games</a></div>
+      <p class="lede" style="font-size:14px">Next puzzle in ${untilMidnight()}. 🟩 within a month · 🟨 6 months · 🟧 2 years · 🟥 further</p></div>`;
+    document.getElementById('statsBtn2').onclick = () => showStats(bucketOf(score));
     document.getElementById('shareBtn').onclick = async e => {
       const btn = e.currentTarget;
       try {
@@ -170,35 +218,6 @@ function daily() {
       }
     };
   }
-
-  paint();
-  if (!st.done) {
-    sortable = Sortable.create(list, {
-      animation: 150, ghostClass: 'ghostitem',
-      onEnd: () => { renumber(list); [...list.children].forEach(li => li.classList.remove('right', 'wrong')); }
-    });
-    document.getElementById('sub').onclick = () => {
-      st.order = [...list.children].map(li => +li.dataset.i);
-      const result = grade(st.order);
-      st.tries.push(result);
-      st.won = result.every(Boolean);
-      st.done = st.won || st.tries.length >= MAX_TRIES;
-      if (!st.won && st.done) {
-        st.order = [...st.order].sort((a, b) => reveal(a).date < reveal(b).date ? -1 : 1);
-      }
-      store(key, st);
-      if (st.done) recordResult(n, st.won, st.tries.length);
-      card.classList.remove('ok', 'no'); void card.offsetWidth;
-      card.classList.add(st.won ? 'ok' : 'no');
-      if (!st.done) {
-        const right = result.filter(Boolean).length;
-        msg.className = 'msg no';
-        msg.textContent = `${right} of ${result.length} in the right spot. Green ones are placed correctly.`;
-        setTimeout(() => card.classList.remove('no'), 600);
-      }
-      paint();
-    };
-  }
 }
 
 // ---------- date picker (slider + calendar, kept in sync) ----------
@@ -208,6 +227,24 @@ const dateOf = n => new Date(Date.parse(MIN_DATE) + n * 864e5).toISOString().sli
 const SPAN = dayOf(MAX_DATE);
 const YEARS = Array.from({ length: 11 }, (_, k) => 2012 + k);
 const clampDay = n => Math.max(0, Math.min(SPAN, n));
+
+const pickerHTML = label => `<form id="f" class="picker">
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <div class="slider-wrap">
+        <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
+        <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">'${String(y).slice(2)}</span>`).join('')}</div>
+      </div>
+      <div class="calrow"><label for="d">Or pick exactly</label>
+        <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Your guess as a calendar date">
+      </div>
+      <div class="fine">
+        <button type="button" class="ghost nudge" data-m="-1" aria-label="One month earlier">−1 mo</button>
+        <button type="button" class="ghost nudge" data-d="-1" aria-label="One day earlier">−1 d</button>
+        <button type="button" class="ghost nudge" data-d="1" aria-label="One day later">+1 d</button>
+        <button type="button" class="ghost nudge" data-m="1" aria-label="One month later">+1 mo</button>
+      </div>
+      <button type="submit" class="submit-guess">${label}</button>
+    </form>`;
 
 function wirePicker(start) {
   const slider = document.getElementById('slider'), cal = document.getElementById('d'), out = document.getElementById('readout');
@@ -241,23 +278,7 @@ function guess() {
   app.innerHTML = `<div class="card">
     <div class="dateline">PRACTICE · WHEN DID THIS RUN?</div>
     <h2 class="headline">${esc(D.h[i][0])}</h2>
-    <form id="f" class="picker">
-      <div class="readout" id="readout" aria-live="polite"></div>
-      <div class="slider-wrap">
-        <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
-        <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">'${String(y).slice(2)}</span>`).join('')}</div>
-      </div>
-      <div class="calrow"><label for="d">Or pick exactly</label>
-        <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Your guess as a calendar date">
-      </div>
-      <div class="fine">
-        <button type="button" class="ghost nudge" data-m="-1" aria-label="One month earlier">−1 mo</button>
-        <button type="button" class="ghost nudge" data-d="-1" aria-label="One day earlier">−1 d</button>
-        <button type="button" class="ghost nudge" data-d="1" aria-label="One day later">+1 d</button>
-        <button type="button" class="ghost nudge" data-m="1" aria-label="One month later">+1 mo</button>
-      </div>
-      <button type="submit" class="submit-guess">Submit guess</button>
-    </form></div>`;
+    ${pickerHTML('Submit guess')}</div>`;
   wirePicker('2017-07-01');
   document.getElementById('f').addEventListener('submit', e => {
     e.preventDefault();
@@ -319,6 +340,7 @@ function order(mode) {
 
 // ---------- routing ----------
 function route() {
+  stopTimer();
   const dlg = document.getElementById('stats');
   if (dlg.open) dlg.close();
   if (!D) return;
