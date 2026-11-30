@@ -251,7 +251,6 @@ function play() {
     <div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
   </article>`;
   wirePicker(midDate());
-  if (fresh) Frog.say(k === 0 ? 'Go!' : 'Next!', 1200);
   let submitted = false, warned = false;
   const submit = async timedOut => {
     if (submitted) return;
@@ -323,7 +322,6 @@ function play() {
       try {
         if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text });
         else { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
-        Frog.say('Extra!');
       } catch (err) {
         document.getElementById('shareText').hidden = false;
         const range = document.createRange(); range.selectNodeContents(document.getElementById('shareText'));
@@ -380,7 +378,7 @@ function outlined(rows) {
 function frogSVG() {
   const mouths = Object.entries(FROG_MOUTHS).map(([mood, rows]) => `<g class="mouth m-${mood}">${pixelRects(rows, 1, 8)}</g>`).join('');
   return `<g class="f-sit">${outlined([...FROG_BODY, ...FROG_SIT])}</g><g class="f-hop">${outlined([...FROG_BODY, ...FROG_HOP])}</g>${mouths}` +
-    `<g class="sweat"><rect x="18" y="1" width="1" height="1" fill="${PIX.B}"/><rect x="18" y="2" width="1" height="2" fill="${PIX.B}"/></g>`;
+    `<g class="blinkeyes">${pixelRects(['.GGG..........GGG.', '.MMM..........MMM.'], 1, 5)}</g><g class="sweat"><rect x="18" y="1" width="1" height="1" fill="${PIX.B}"/><rect x="18" y="2" width="1" height="2" fill="${PIX.B}"/></g>`;
 }
 
 // ---------- Scoop, the frog reporter ----------
@@ -388,11 +386,9 @@ const Frog = (() => {
   const el = document.getElementById('frog');
   const body = el.querySelector('.frog-body');
   body.innerHTML = frogSVG();
-  const bubble = el.querySelector('.bubble');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SIZE = 80;
-  let x = 0, y = 0, busy = false, timer = null, bubbleTimer = null, facing = 1;
-  const TIPS = ['Ribbit!', 'Year first, then day.', 'All real headlines!', 'Croak.', 'Smells like 2016.'];
+  let x = 0, y = 0, busy = false, timer = null, facing = 1;
 
   const bounds = () => ({ w: innerWidth - SIZE - 8, h: innerHeight - SIZE - 12 });
   const place = () => { el.style.transform = `translate(${x}px, ${y}px)`; };
@@ -438,13 +434,11 @@ const Frog = (() => {
     }, 2500 + Math.random() * 4500);
   }
 
-  function say(text, ms = 2600) {
-    bubble.textContent = text;
-    bubble.classList.toggle('left', x > innerWidth / 2);
-    bubble.classList.toggle('below', y < 90);
-    el.classList.add('talking');
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => el.classList.remove('talking'), ms);
+  // Scoop never talks; he shows how he feels with his face and hops.
+  function blink() {
+    el.classList.add('blink');
+    setTimeout(() => el.classList.remove('blink'), 140);
+    setTimeout(blink, 2500 + Math.random() * 4000);
   }
 
   async function jump(times = 1, height = 50) {
@@ -461,19 +455,14 @@ const Frog = (() => {
   }
 
   function react(off, timedOut) {
-    el.dataset.mood = off <= 30 ? 'happy' : off <= 730 ? 'calm' : 'sad';
-    if (timedOut) say('Too late!');
-    else if (off <= 7) { say('SCOOP!'); jump(3, 60); }
-    else if (off <= 30) { say('Nice!'); jump(2); }
-    else if (off <= 180) say('Close!');
-    else if (off <= 730) say('Hmm.');
-    else say('Croak…');
+    el.dataset.mood = timedOut ? 'panic' : off <= 30 ? 'happy' : off <= 730 ? 'calm' : 'sad';
+    if (!timedOut && off <= 7) jump(3, 60);
+    else if (!timedOut && off <= 30) jump(2);
     setTimeout(() => { el.dataset.mood = 'calm'; }, 3500);
   }
 
   async function panic() {
     el.dataset.mood = 'panic';
-    say('10 sec!', 1600);
     if (!still && !busy) {
       const { w, h } = bounds();
       await runTo(Math.random() * w, h, 2.2);
@@ -485,15 +474,19 @@ const Frog = (() => {
     const { w, h } = bounds();
     x = w; y = h; place();
     el.hidden = false;
-    const poke = () => { say(TIPS[Math.floor(Math.random() * TIPS.length)]); jump(1, 40); };
+    const poke = () => {
+      el.dataset.mood = 'happy';
+      jump(2, 40);
+      setTimeout(() => { el.dataset.mood = 'calm'; }, 1200);
+    };
     el.addEventListener('click', poke);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); poke(); } });
     addEventListener('resize', () => { const b = bounds(); x = Math.min(x, b.w); y = Math.min(y, b.h); place(); });
-    if (!still) setTimeout(async () => { await runTo(w * 0.6, h); say("Hi, I'm Scoop!"); wander(); }, 600);
-    else say("Hi! I'm Scoop.");
+    setTimeout(blink, 1500);
+    if (!still) setTimeout(async () => { await runTo(w * 0.6, h); jump(1, 30); wander(); }, 600);
   }
 
-  return { start, say, react, panic };
+  return { start, react, panic };
 })();
 
 // ---------- routing ----------

@@ -145,24 +145,16 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .frog{position:fixed;left:0;top:0;width:80px;height:64px;z-index:50;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}
 .frog-body{width:100%;height:auto;overflow:visible;image-rendering:pixelated;animation:bob 1.1s steps(1) infinite}
 @keyframes bob{50%{translate:0 2px}}
-.f-hop,.mouth,.sweat{display:none}
+.f-hop,.mouth,.sweat,.blinkeyes{display:none}
+.frog.blink .blinkeyes{display:inline}
 .frog.airborne .f-hop{display:inline}.frog.airborne .f-sit{display:none}
 .frog.airborne .frog-body{animation:none}
 .frog[data-mood="calm"] .m-calm,.frog[data-mood="happy"] .m-happy,.frog[data-mood="sad"] .m-sad,.frog[data-mood="panic"] .m-panic{display:inline}
 .frog[data-mood="panic"] .sweat{display:inline}
-.bubble{position:absolute;bottom:74px;left:0;width:max-content;max-width:200px;background:var(--sheet);color:var(--ink);border:2px solid var(--ink);padding:6px 10px;
-  font-family:var(--type);font-size:14px;line-height:1.3;opacity:0;transform:translateY(6px) scale(.9);transform-origin:bottom left;transition:opacity .15s,transform .15s;pointer-events:none;box-shadow:3px 3px 0 var(--red)}
-.bubble::after{content:"";position:absolute;bottom:-9px;left:18px;width:12px;height:12px;background:var(--sheet);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
-.bubble.left{left:auto;right:0;transform-origin:bottom right}
-.bubble.left::after{left:auto;right:18px}
-.bubble.below{bottom:auto;top:74px}
-.bubble.below::after{bottom:auto;top:-9px;transform:rotate(225deg)}
-.frog.talking .bubble{opacity:1;transform:none}
-
+.frog.talking 
 @media (prefers-reduced-motion:reduce){
   .frog-body,.deadline.urgent .deadline-num,.stamp{animation:none}
-  .btn,.frog-body,.bubble{transition:none}
-}
+  .btn,.frog-body,}
 
 /* Minimal pass: center the front page, more air, fewer words */
 .front{align-items:center;text-align:center;gap:22px;padding-block:28px}
