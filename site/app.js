@@ -114,7 +114,7 @@ const square = off => off <= 30 ? '🟩' : off <= 180 ? '🟨' : off <= 730 ? '�
 function masthead() {
   const n = puzzleNumber();
   const today = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  document.getElementById('edition').innerHTML = `<span>No. ${n}</span><span>${today}</span>`;
+  document.getElementById('edition').innerHTML = `<span>No. ${n} · ${today}</span><button class="linkbtn" id="statsBtn" type="button">Stats</button>`;
 }
 
 // ---------- stats ----------
@@ -149,7 +149,7 @@ function showStats(highlight) {
   dlg.querySelector('#closeStats').onclick = () => dlg.close();
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 }
-document.getElementById('statsBtn').onclick = () => showStats();
+document.addEventListener('click', e => { if (e.target.id === 'statsBtn') showStats(); });
 document.getElementById('stats').addEventListener('click', e => { if (e.target.id === 'stats') e.target.close(); });
 
 // ---------- front page ----------
@@ -183,33 +183,29 @@ function setRange(range) {
 }
 
 const y1short = y => (lastYear() - firstYear() < 30 ? "'" + String(y).slice(2) : y);
-const pickerHTML = label => `<form id="f" class="picker">
-  <div class="readout"><span id="readout" aria-live="polite"></span></div>
+const pickerHTML = (label, extra = '') => `<form id="f" class="picker">
+  <div class="dial">
+    <button type="button" class="nudge" data-m="-1" aria-label="One month earlier">«</button>
+    <button type="button" class="nudge" data-d="-1" aria-label="One day earlier">‹</button>
+    <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Your guess">
+    <button type="button" class="nudge" data-d="1" aria-label="One day later">›</button>
+    <button type="button" class="nudge" data-m="1" aria-label="One month later">»</button>
+  </div>
   <div class="slider-wrap">
-    <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
+    <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Drag to pick a date">
     <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">${y1short(y)}</span>`).join('')}</div>
   </div>
-  <div class="calrow">
-    <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Exact date">
-  </div>
-  <div class="fine">
-    <button type="button" class="nudge" data-m="-1" aria-label="One month earlier">−1 mo</button>
-    <button type="button" class="nudge" data-d="-1" aria-label="One day earlier">−1 d</button>
-    <button type="button" class="nudge" data-d="1" aria-label="One day later">+1 d</button>
-    <button type="button" class="nudge" data-m="1" aria-label="One month later">+1 mo</button>
-  </div>
-  <button type="submit" class="btn">${label}</button>
+  <div class="foot"><button type="submit" class="btn">${label}</button>${extra}</div>
 </form>`;
 
 function wirePicker(start) {
-  const slider = document.getElementById('slider'), cal = document.getElementById('d'), out = document.getElementById('readout');
+  const slider = document.getElementById('slider'), cal = document.getElementById('d');
   const set = (iso, from) => {
     const n = clampDay(dayOf(iso));
     iso = dateOf(n);
     if (from !== 'slider') slider.value = n;
     if (from !== 'cal') cal.value = iso;
     slider.style.setProperty('--pct', (100 * n / SPAN) + '%');
-    out.textContent = utc(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   };
   slider.addEventListener('input', () => set(dateOf(+slider.value), 'slider'));
   cal.addEventListener('input', () => { if (cal.value) set(cal.value, 'cal'); });
@@ -247,8 +243,7 @@ function play() {
   app.innerHTML = `<article class="desk">
     ${header(k)}
     <h1 class="story">${esc(headline(i))}</h1>
-    ${pickerHTML('File it')}
-    <div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
+    ${pickerHTML('File it', `<div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>`)}
   </article>`;
   wirePicker(midDate());
   let submitted = false, warned = false;
@@ -387,13 +382,14 @@ const Frog = (() => {
   const body = el.querySelector('.frog-body');
   body.innerHTML = frogSVG();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SIZE = 80;
   let x = 0, y = 0, busy = false, timer = null, facing = 1;
 
   // Scoop lives in his own strip above the masthead, so he never covers any text.
   const lane = el.parentElement;
-  const LIFT = 34; // the strip has this much clear space above it for hops
-  const bounds = () => ({ w: Math.max(0, lane.clientWidth - SIZE), h: 0 });
+  // Sizes come from CSS: the frog sits on the strip's floor and hops within its height.
+  const bounds = () => ({ w: Math.max(0, lane.clientWidth - el.offsetWidth), h: Math.max(0, lane.clientHeight - el.offsetHeight) });
+  let LIFT = 0;
+  const measure = () => { LIFT = bounds().h; };
   const place = () => { el.style.transform = `translate(${x}px, ${y}px)`; };
   function face(dir) { if (dir && dir !== facing) { facing = dir; body.style.transform = `scaleX(${dir})`; } }
 
@@ -401,7 +397,7 @@ const Frog = (() => {
     return new Promise(res => {
       face(Math.sign(tx - x));
       const dist = Math.hypot(tx - x, ty - y);
-      const lift = Math.min(LIFT, 14 + dist * 0.25);
+      const lift = Math.min(LIFT, 10 + dist * 0.2);
       const from = `translate(${x}px, ${y}px)`;
       const mid = `translate(${(x + tx) / 2}px, ${Math.min(y, ty) - lift}px)`;
       const to = `translate(${tx}px, ${ty}px)`;
@@ -471,6 +467,8 @@ const Frog = (() => {
   }
 
   function start() {
+    el.hidden = false;
+    measure();
     const { w, h } = bounds();
     x = w; y = h; place();
     el.hidden = false;
@@ -481,7 +479,7 @@ const Frog = (() => {
     };
     el.addEventListener('click', poke);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); poke(); } });
-    addEventListener('resize', () => { const b = bounds(); x = Math.min(x, b.w); y = Math.min(y, b.h); place(); });
+    addEventListener('resize', () => { measure(); const b = bounds(); x = Math.min(x, b.w); y = b.h; place(); });
     setTimeout(blink, 1500);
     if (!still) setTimeout(async () => { await runTo(w * 0.6, h); jump(1, 30); wander(); }, 600);
   }
