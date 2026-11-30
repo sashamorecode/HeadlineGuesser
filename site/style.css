@@ -151,10 +151,10 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 .frog.airborne .frog-body{animation:none}
 .frog[data-mood="calm"] .m-calm,.frog[data-mood="happy"] .m-happy,.frog[data-mood="sad"] .m-sad,.frog[data-mood="panic"] .m-panic{display:inline}
 .frog[data-mood="panic"] .sweat{display:inline}
-.frog.talking 
 @media (prefers-reduced-motion:reduce){
   .frog-body,.deadline.urgent .deadline-num,.stamp{animation:none}
-  .btn,.frog-body,}
+  .btn,.frog-body{transition:none}
+}
 
 /* Minimal pass: center the front page, more air, fewer words */
 .front{align-items:center;text-align:center;gap:22px;padding-block:28px}
