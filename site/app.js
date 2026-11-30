@@ -390,7 +390,10 @@ const Frog = (() => {
   const SIZE = 80;
   let x = 0, y = 0, busy = false, timer = null, facing = 1;
 
-  const bounds = () => ({ w: innerWidth - SIZE - 8, h: innerHeight - SIZE - 12 });
+  // Scoop lives in his own strip above the masthead, so he never covers any text.
+  const lane = el.parentElement;
+  const LIFT = 34; // the strip has this much clear space above it for hops
+  const bounds = () => ({ w: Math.max(0, lane.clientWidth - SIZE), h: 0 });
   const place = () => { el.style.transform = `translate(${x}px, ${y}px)`; };
   function face(dir) { if (dir && dir !== facing) { facing = dir; body.style.transform = `scaleX(${dir})`; } }
 
@@ -398,7 +401,7 @@ const Frog = (() => {
     return new Promise(res => {
       face(Math.sign(tx - x));
       const dist = Math.hypot(tx - x, ty - y);
-      const lift = Math.min(70, 24 + dist * 0.35);
+      const lift = Math.min(LIFT, 14 + dist * 0.25);
       const from = `translate(${x}px, ${y}px)`;
       const mid = `translate(${(x + tx) / 2}px, ${Math.min(y, ty) - lift}px)`;
       const to = `translate(${tx}px, ${ty}px)`;
@@ -420,10 +423,7 @@ const Frog = (() => {
 
   function pickSpot() {
     const { w, h } = bounds();
-    const r = Math.random();
-    if (r < 0.6) return [Math.random() * w, h];                    // along the bottom edge
-    if (r < 0.8) return [Math.random() < 0.5 ? 6 : w, h * (0.35 + Math.random() * 0.6)]; // up a side
-    return [Math.random() * w, Math.max(8, h * 0.15)];              // up by the masthead
+    return [Math.random() * w, h];
   }
 
   function wander() {
@@ -446,7 +446,7 @@ const Frog = (() => {
     busy = true;
     for (let k = 0; k < times; k++) {
       await new Promise(res => {
-        const a = el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x}px, ${y - height}px)`, offset: 0.45 }, { transform: `translate(${x}px, ${y}px)` }],
+        const a = el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${x}px, ${y - Math.min(height, LIFT)}px)`, offset: 0.45 }, { transform: `translate(${x}px, ${y}px)` }],
           { duration: 420, easing: 'ease-out' });
         a.onfinish = res;
       });

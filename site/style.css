@@ -20,7 +20,7 @@
 *{box-sizing:border-box}
 html{background:var(--paper)}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 120px}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
 .paper{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--red);outline-offset:3px}
@@ -142,7 +142,8 @@ dialog::backdrop{background:rgba(20,18,14,.55)}
 
 
 /* Scoop the frog */
-.frog{position:fixed;left:0;top:0;width:80px;height:64px;z-index:50;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}
+.frog-lane{position:relative;height:64px;margin-top:20px}
+.frog{position:absolute;left:0;top:0;width:80px;height:64px;z-index:5;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}
 .frog-body{width:100%;height:auto;overflow:visible;image-rendering:pixelated;animation:bob 1.1s steps(1) infinite}
 @keyframes bob{50%{translate:0 2px}}
 .f-hop,.mouth,.sweat,.blinkeyes{display:none}
