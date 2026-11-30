@@ -1,29 +1,43 @@
-# HeadlineGuesser
-Simple game where the goal is to guess the correct date for a given headline
-Now also includes article ordering game with differing difficulty levels.
+# Headliner
 
-# Live Preview of game:
-~~http://209.38.248.210:80~~ <- (currently offline becuse my free digital ocean credits exipred)
+A daily news game. Five real headlines, put them in the order they ran. Four tries, same puzzle for everyone, a new one every day at local midnight. Share your result as an emoji grid.
 
+Practice modes (unlimited): guess the date of one headline, or order 2, 3, 5 or 7 headlines.
 
-# Running the game locally
-to run on linux simply make the HeadlineClass.py an executable using
+Headlines come from the [News Category Dataset](https://www.kaggle.com/datasets/rmisra/news-category-dataset) (HuffPost, 2012 to 2022).
+
+## How it works
+
+Headliner is a static site with no server. Everything lives in `site/`:
+
+| File | What it does |
+| --- | --- |
+| `index.html`, `style.css` | Page and styles |
+| `app.js` | Game logic: daily puzzle, practice modes, sharing, stats |
+| `data/headlines.json` | 7,888 headlines with hidden answers, plus 1,500 precomputed daily puzzles |
+
+- **Daily puzzle**: puzzle #1 is 30 Nov 2026. The puzzle number is the days since then, in the player's local time. Each puzzle has one headline from each of five different years.
+- **Stats and streaks** are kept in the player's browser (localStorage). A finished daily puzzle stays locked, so reloading does not give extra tries.
+- **Answers are hidden**: dates and article links are encoded in the data file and only decoded to check an answer or to reveal it after the round. Links are hidden too, because HuffPost link ids contain a timestamp. Records are shuffled so their position gives nothing away. A determined player can still decode the file in dev tools, as with any game that runs fully in the browser, but that only affects their own stats.
+
+## Run locally
 
 ```bash
-python3 -m flask --app HeadlineClass run
+cd site && python3 -m http.server 8000
 ```
-or
+
+Then open http://localhost:8000.
+
+## Rebuild the data
+
+Download `News_Category_Dataset_v3.json` from Kaggle, then:
+
 ```bash
-flask --app HeadlineClass run
+python3 scripts/build_data.py path/to/News_Category_Dataset_v3.json
 ```
-if you have flask in your PATH
 
-# Requirements 
-1. Flask
+The output is deterministic. Changing the filter or the seed changes every daily puzzle, so do it before launch or bump the launch date in `site/app.js`.
 
+## Deploy
 
-# Privew of the game
-Guessing Page
-![Screenshot 2023-06-02 at 17-20-54 Random Article](https://github.com/sashamorecode/HeadlineGuesser/assets/34610924/90bf3707-f264-4369-a775-03f389419e53)
-Result Page
-![Screenshot 2023-06-02 at 17-21-05 Guess Result](https://github.com/sashamorecode/HeadlineGuesser/assets/34610924/55c64e3f-a13b-464e-b3aa-42687589cd8f)
+Pushing to `main` deploys `site/` to GitHub Pages through `.github/workflows/pages.yml`. In the repository settings, set **Pages → Source** to **GitHub Actions** once.
