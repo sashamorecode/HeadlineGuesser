@@ -201,6 +201,38 @@ function daily() {
   }
 }
 
+// ---------- date picker (slider + calendar, kept in sync) ----------
+const MIN_DATE = '2012-01-01', MAX_DATE = '2022-12-31';
+const dayOf = d => Math.round((Date.parse(d) - Date.parse(MIN_DATE)) / 864e5);
+const dateOf = n => new Date(Date.parse(MIN_DATE) + n * 864e5).toISOString().slice(0, 10);
+const SPAN = dayOf(MAX_DATE);
+const YEARS = Array.from({ length: 11 }, (_, k) => 2012 + k);
+const clampDay = n => Math.max(0, Math.min(SPAN, n));
+
+function wirePicker(start) {
+  const slider = document.getElementById('slider'), cal = document.getElementById('d'), out = document.getElementById('readout');
+  const set = (iso, from) => {
+    const n = clampDay(dayOf(iso));
+    iso = dateOf(n);
+    if (from !== 'slider') slider.value = n;
+    if (from !== 'cal') cal.value = iso;
+    slider.style.setProperty('--pct', (100 * n / SPAN) + '%');
+    const dt = new Date(iso + 'T00:00:00Z');
+    out.innerHTML = `<span class="wd">${dt.toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' })}</span>${
+      dt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+  };
+  slider.addEventListener('input', () => set(dateOf(+slider.value), 'slider'));
+  cal.addEventListener('input', () => { if (cal.value) set(cal.value, 'cal'); });
+  cal.addEventListener('change', () => set(cal.value || dateOf(+slider.value)));
+  document.querySelectorAll('.nudge').forEach(b => b.addEventListener('click', () => {
+    const d = new Date(dateOf(+slider.value) + 'T00:00:00Z');
+    if (b.dataset.m) d.setUTCMonth(d.getUTCMonth() + +b.dataset.m);
+    if (b.dataset.d) d.setUTCDate(d.getUTCDate() + +b.dataset.d);
+    set(d.toISOString().slice(0, 10));
+  }));
+  set(start);
+}
+
 // ---------- practice ----------
 const randomIndex = () => Math.floor(Math.random() * D.h.length);
 
@@ -209,11 +241,24 @@ function guess() {
   app.innerHTML = `<div class="card">
     <div class="dateline">PRACTICE · WHEN DID THIS RUN?</div>
     <h2 class="headline">${esc(D.h[i][0])}</h2>
-    <form id="f" class="row">
-      <div style="display:flex;flex-direction:column;gap:6px"><label for="d">Your guess</label>
-      <input type="date" id="d" min="2012-01-01" max="2022-12-31" value="2017-01-01" required></div>
-      <button type="submit" style="align-self:flex-end">Submit guess</button>
+    <form id="f" class="picker">
+      <div class="readout" id="readout" aria-live="polite"></div>
+      <div class="slider-wrap">
+        <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
+        <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">'${String(y).slice(2)}</span>`).join('')}</div>
+      </div>
+      <div class="calrow"><label for="d">Or pick exactly</label>
+        <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required aria-label="Your guess as a calendar date">
+      </div>
+      <div class="fine">
+        <button type="button" class="ghost nudge" data-m="-1" aria-label="One month earlier">−1 mo</button>
+        <button type="button" class="ghost nudge" data-d="-1" aria-label="One day earlier">−1 d</button>
+        <button type="button" class="ghost nudge" data-d="1" aria-label="One day later">+1 d</button>
+        <button type="button" class="ghost nudge" data-m="1" aria-label="One month later">+1 mo</button>
+      </div>
+      <button type="submit" class="submit-guess">Submit guess</button>
     </form></div>`;
+  wirePicker('2017-07-01');
   document.getElementById('f').addEventListener('submit', e => {
     e.preventDefault();
     const g = document.getElementById('d').value;
