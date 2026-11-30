@@ -1,8 +1,8 @@
-# Headliner
+# The Daily Headliner
 
 A daily news game. Five real headlines, 30 seconds each: guess the day each one ran with a slider or a calendar. Each headline scores up to 200 points (1,000 a day), falling to zero at three years off. Same puzzle for everyone, a new one every day at local midnight. Share your result as an emoji grid.
 
-Practice modes (untimed, unlimited): guess the date of one headline, or drag 2, 3, 5 or 7 headlines into order.
+The page is styled as a newspaper front page, and Scoop, a small frog reporter, hops around the page and reacts to your guesses. Tap Scoop for tips.
 
 Headlines come from the [News Category Dataset](https://www.kaggle.com/datasets/rmisra/news-category-dataset) (HuffPost, 2012 to 2022).
 
@@ -13,7 +13,7 @@ Headliner is a static site with no server. Everything lives in `site/`:
 | File | What it does |
 | --- | --- |
 | `index.html`, `style.css` | Page and styles |
-| `app.js` | Game logic: daily puzzle, practice modes, sharing, stats |
+| `app.js` | Game logic: daily edition, timer, date picker, sharing, stats, and Scoop the frog |
 | `data/headlines.json` | 7,888 headlines with hidden answers, plus 1,500 precomputed daily puzzles |
 
 - **Daily puzzle**: puzzle #1 is 30 Nov 2026. The puzzle number is the days since then, in the player's local time. Each puzzle has one headline from each of five different years.
