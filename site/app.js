@@ -23,9 +23,16 @@ const store = (k, v) => {
   } catch (e) { return null; }
 };
 
-// Mirror of encode() in scripts/build_data.py. Dates and links stay hidden until needed.
-function reveal(i) {
-  const [headline, secret] = D.h[i];
+// ---------- data ----------
+// Two file shapes are accepted:
+//   v1 (scripts/build_data.py): { h: [[headline, secret]], daily: [[i, ...]] }
+//   v2 (pipeline/fetch_headlines.py): { items: [{ id, headline, source, x }], daily?: { "YYYY-MM-DD": [id, ...] },
+//        range?: { min, max }, attribution?: { ... } }
+// Either way the answer (date and link) stays hidden until reveal() is called after a guess.
+const headline = i => D.headline(i);
+const reveal = i => D.reveal(i); // Promise<{ date, link }>
+
+function revealV1(headline, secret) {
   let state = 2166136261;
   for (const b of new TextEncoder().encode(headline)) { state ^= b; state = Math.imul(state, 16777619) >>> 0; }
   const raw = atob(secret);
@@ -38,11 +45,58 @@ function reveal(i) {
   return { date, link: link.startsWith('http') ? link : LINK_PREFIX + link };
 }
 
+// Mirrors seal() in pipeline/fetch_headlines.py.
+async function revealV2(item) {
+  const raw = Uint8Array.from(atob(item.x), c => c.charCodeAt(0));
+  const out = new Uint8Array(raw.length);
+  for (let block = 0; block * 32 < raw.length; block++) {
+    const ks = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`headliner-v1:${item.id}:${block}`)));
+    for (let k = 0; k < 32 && block * 32 + k < raw.length; k++) out[block * 32 + k] = raw[block * 32 + k] ^ ks[k];
+  }
+  const p = JSON.parse(new TextDecoder().decode(out));
+  return { date: p.d, link: p.u };
+}
+
+function seededPick(n, count, size) {
+  let t = (n * 2654435761) >>> 0;
+  const rand = () => { t = (t + 0x6D2B79F5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  const picked = new Set();
+  while (picked.size < Math.min(count, size)) picked.add(Math.floor(rand() * size));
+  return [...picked];
+}
+
+function loadData(raw) {
+  const dateKey = n => new Date(Date.UTC(...LAUNCH) + (n - 1) * 864e5).toISOString().slice(0, 10);
+  if (Array.isArray(raw.items)) {
+    const items = raw.items, byId = new Map(items.map((it, k) => [String(it.id), k]));
+    return {
+      size: items.length,
+      headline: i => items[i].headline,
+      reveal: i => revealV2(items[i]),
+      dailyFor: n => {
+        const ids = raw.daily?.[dateKey(n)]?.map(id => byId.get(String(id)));
+        return ids && ids.length && ids.every(k => k !== undefined) ? ids : seededPick(n, 5, items.length);
+      },
+      range: raw.range,
+      attribution: Object.values(raw.attribution || {}).filter(Boolean),
+    };
+  }
+  const cache = new Map();
+  return {
+    size: raw.h.length,
+    headline: i => raw.h[i][0],
+    reveal: async i => { if (!cache.has(i)) cache.set(i, revealV1(...raw.h[i])); return cache.get(i); },
+    dailyFor: n => raw.daily[((n - 1) % raw.daily.length + raw.daily.length) % raw.daily.length],
+    range: null,
+    attribution: [],
+  };
+}
+
 function puzzleNumber(now = new Date()) {
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.floor((today - Date.UTC(...LAUNCH)) / 864e5) + 1;
 }
-const puzzleFor = n => D.daily[((n - 1) % D.daily.length + D.daily.length) % D.daily.length];
+const puzzleFor = n => D.dailyFor(n);
 
 function untilMidnight() {
   const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -107,7 +161,7 @@ function home() {
   app.innerHTML = `<article class="front">
     <div class="kicker">Today's assignment</div>
     <h1 class="banner">Five stories. Thirty seconds each. When did they break?</h1>
-    <p class="deck">Every headline here really ran, somewhere between 2012 and 2022. Pin each one to its date before the deadline hits.</p>
+    <p class="deck">Every headline here really ran, somewhere between ${firstYear()} and ${lastYear()}. Pin each one to its date before the deadline hits.</p>
     ${st?.done ? `<div class="scoreline">You filed <b>${score}</b> of 1,000 today. ${st.guesses.map(g => square(g.off)).join('')}</div>` : ''}
     <a class="btn big-btn" href="#play">${cta}</a>
     <div class="columns">
@@ -120,18 +174,27 @@ function home() {
 }
 
 // ---------- date picker (slider + calendar, kept in sync) ----------
-const MIN_DATE = '2012-01-01', MAX_DATE = '2022-12-31';
+let MIN_DATE = '2012-01-01', MAX_DATE = '2022-12-31', SPAN = 0, YEARS = [];
 const dayOf = d => Math.round((Date.parse(d) - Date.parse(MIN_DATE)) / 864e5);
 const dateOf = n => new Date(Date.parse(MIN_DATE) + n * 864e5).toISOString().slice(0, 10);
-const SPAN = dayOf(MAX_DATE);
-const YEARS = Array.from({ length: 11 }, (_, k) => 2012 + k);
 const clampDay = n => Math.max(0, Math.min(SPAN, n));
+const midDate = () => dateOf(Math.round(SPAN / 2));
+const firstYear = () => +MIN_DATE.slice(0, 4), lastYear = () => +MAX_DATE.slice(0, 4);
+function setRange(range) {
+  if (range?.min && range?.max) { MIN_DATE = range.min; MAX_DATE = range.max; }
+  SPAN = dayOf(MAX_DATE);
+  const y0 = firstYear(), y1 = lastYear();
+  const step = Math.max(1, Math.ceil((y1 - y0 + 1) / 11)); // at most about 11 labels
+  YEARS = [];
+  for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) if (`${y}-01-01` >= MIN_DATE) YEARS.push(y);
+}
 
+const y1short = y => (lastYear() - firstYear() < 30 ? "'" + String(y).slice(2) : y);
 const pickerHTML = label => `<form id="f" class="picker">
   <div class="readout"><span class="readout-label">Filed on</span><span id="readout" aria-live="polite"></span></div>
   <div class="slider-wrap">
     <input type="range" id="slider" min="0" max="${SPAN}" step="1" aria-label="Your guess, drag to pick a date">
-    <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">'${String(y).slice(2)}</span>`).join('')}</div>
+    <div class="ticks" aria-hidden="true">${YEARS.map(y => `<span style="left:${100 * dayOf(y + '-01-01') / SPAN}%">${y1short(y)}</span>`).join('')}</div>
   </div>
   <div class="calrow"><label for="d">Exact date</label>
     <input type="date" id="d" min="${MIN_DATE}" max="${MAX_DATE}" required>
@@ -191,18 +254,18 @@ function play() {
   app.innerHTML = `<article class="desk">
     ${header(k)}
     <div class="deadline" id="timer"><span class="deadline-label">Deadline</span><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>
-    <h1 class="story">${esc(D.h[i][0])}</h1>
+    <h1 class="story">${esc(headline(i))}</h1>
     ${pickerHTML('File it')}
   </article>`;
-  wirePicker('2017-07-01');
+  wirePicker(midDate());
   if (fresh) Frog.say(k === 0 ? 'Hot off the wire! Go!' : 'Next story, chief!');
   let submitted = false, warned = false;
-  const submit = timedOut => {
+  const submit = async timedOut => {
     if (submitted) return;
     submitted = true;
     stopTimer();
     const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
-    const off = daysOff(g, reveal(i).date);
+    const off = daysOff(g, (await reveal(i)).date);
     st.guesses.push({ g, off, pts: points(off), timedOut });
     st.startedAt = null;
     st.pending = true;
@@ -224,12 +287,12 @@ function play() {
   };
   frame();
 
-  function revealStep() {
-    const k = st.guesses.length - 1, i = ids[k], g = st.guesses[k], r = reveal(i);
+  async function revealStep() {
+    const k = st.guesses.length - 1, i = ids[k], g = st.guesses[k], r = await reveal(i);
     const last = st.guesses.length === ids.length;
     app.innerHTML = `<article class="desk">
       ${header(k)}
-      <h1 class="story"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(D.h[i][0])}</a></h1>
+      <h1 class="story"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a></h1>
       <div class="verdict">
         <div class="stamp ${g.off <= 30 ? 'good' : ''}"><small>${g.timedOut ? 'Missed deadline' : 'Fact-checked'}</small>${fmtShort(r.date)}</div>
         <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${verdict(g.off)}</div></div>
@@ -248,16 +311,17 @@ function play() {
     };
   }
 
-  function results() {
+  async function results() {
     const score = total();
+    const answers = await Promise.all(ids.map(reveal));
     const text = `Headliner No. ${n} · ${score}/1000\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
     app.innerHTML = `<article class="desk">
       <div class="kicker">Final edition · No. ${n}</div>
       <h1 class="banner">${score >= 800 ? 'Reporter of the Year!' : score >= 500 ? 'A solid day on the beat' : score >= 250 ? 'Some stories need corrections' : 'The fact-checkers are worried'}</h1>
       <div class="final-score"><b>${score}</b><span>of 1,000 points</span></div>
       <ol class="clips">${ids.map((i, k) => {
-        const g = st.guesses[k], r = reveal(i);
-        return `<li><span class="sq">${square(g.off)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(D.h[i][0])}</a>
+        const g = st.guesses[k], r = answers[k];
+        return `<li><span class="sq">${square(g.off)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a>
           <div class="clip-meta">Ran ${fmtShort(r.date)} · off by ${plural(g.off, 'day')} · +${g.pts}</div></div></li>`;
       }).join('')}</ol>
       <div class="share" id="shareText">${esc(text)}</div>
@@ -406,5 +470,12 @@ window.addEventListener('hashchange', route);
 Frog.start();
 fetch('data/headlines.json')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(d => { D = d; route(); })
+  .then(d => {
+    D = loadData(d);
+    setRange(D.range);
+    if (D.attribution.length) {
+      document.querySelector('.colophon').textContent = `${D.attribution.join(' · ')}. Scoop the frog is our staff reporter.`;
+    }
+    route();
+  })
   .catch(() => { app.innerHTML = '<p class="error">The headlines did not load. Reload the page to try again.</p>'; });
