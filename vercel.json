@@ -5,21 +5,9 @@
   "installCommand": "",
   "outputDirectory": "site",
   "headers": [
-    {
-      "source": "/data/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=3600"
-        }
-      ]
-    }
+    { "source": "/data/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] }
   ],
   "redirects": [
-    {
-      "source": "/tt",
-      "destination": "/?ref=tiktok-screen",
-      "permanent": false
-    }
+    { "source": "/tt", "destination": "/?ref=tiktok-screen", "permanent": false }
   ]
 }
