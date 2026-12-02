@@ -1,0 +1,128 @@
+Wrote 12724 headlines to site/data/headlines.json {'huffpost': 7887, 'amstories': 3698, 'wikinews': 1139} using 259 API calls
+range: {"min": "1840-01-07", "max": "2022-09-19"}
+by decade: {"1840s": 294, "1850s": 294, "1860s": 296, "1870s": 298, "1880s": 300, "1890s": 300, "1900s": 299, "1910s": 300, "1920s": 299, "1930s": 299, "1940s": 299, "1950s": 300, "1960s": 120, "2000s": 969, "2010s": 7527, "2020s": 530}
+amstories-shape: faro_1840/1840-05-23_p2_sn87065543_00415662026_1840052301_0006.json keys=bboxes,edition,full articles,id,lccn,page_number,scan
+amstories 1840: 1234 pages, 256 days, picked 30 | The Rights Of The People Are Not To Be | THE VICE PRESIDENCY. From the Globe | For The Pilot. Effects Of Revolutionary Clubs
+amstories 1841: 1121 pages, 240 days, picked 30 | Destruction Of Part Of The Tow Err Of London | But the facts attending the initatioN o. e | Interest On State Debt-
+amstories 1842: 1106 pages, 269 days, picked 30 | In The United States Court | Sales Mt the stock Exchange | Missing Ship A Sale Of Valuable Land, Negroes, &C
+amstories 1843: 1156 pages, 272 days, picked 30 | may LIT Clinton Hall, New York City | By Tie President Of The U. States | a y e;U Negro y alton
+amstories 1844: 1229 pages, 273 days, picked 30 | From The Boston Daily Mail | NEW GOODS. NOR SALE, by E. & H. GRIMES, the following | A National Bank The Issue
+amstories 1845: 1137 pages, 278 days, picked 30 | State Of south Carolina | MARINE NEWS. Port OF Mobile--september 30. Is45 | By Last Nights Southern Mail
+amstories 1846: 1106 pages, 270 days, picked 30 | Journal Of A Half Days | Tie Treasury Of History | 1T n q D w a 3 Iha :. BAN
+amstories 1847: 1133 pages, 270 days, picked 30 | Important To Farmers. Empire Mills | Democratic Meeting at Memphis, Tennessee | From The Augusta Democrat. Collection
+amstories 1848: 1072 pages, 283 days, picked 30 | W. have received nom Preston Co . a copy | In Congress Of The U. States | Sale of Real Estate at a u c 7
+amstories 1849: 1038 pages, 270 days, picked 30 | From the New Orleans Delta From Havana | State Of Ohio, Monroe County, 81 | The Conditions of Peace
+amstories 1850: 1050 pages, 252 days, picked 30 | Latest from the Capital | Retail Cash Price,. Officers Of Tie N. C. Volunteers Attention! | Franklin Fire Insurance CompaI ny of Philadelphia
+amstories 1851: 1073 pages, 274 days, picked 30 | ROBERT P. LINTON, President. hicHARD WHITE, Secretary | WORTH kNowING.-The correspondent of The London Times says: | Prospectus Of The S Ii Ii Ii Iii Q S E Q Ii Ii
+amstories 1852: 1060 pages, 279 days, picked 30 | Publishers Central Agency, New Orleans And Mobile. Adams Co. Express Office | St. Anthony Hoi,E. Saint Charles Hotel | A. M. D. G.. Saints Peter And Paul College Baton Rouge, La
+amstories 1853: 1095 pages, 272 days, picked 30 | NEW BOOKS Just received and for | A Treaty with Great Britain | By tie following table
+amstories 1854: 1085 pages, 272 days, picked 30 | June 90 is5i-st Virginia to wit I: | An Elephant at the Helm | Spirit Of The Morning Press
+amstories 1855: 1143 pages, 281 days, picked 30 | In Congress Of The U. States | Session of the Police Jury | Recruiting For Tie British Army
+amstories 1856: 1138 pages, 255 days, picked 30 | Book And Job Printing | No The Ladies Of Washington | Little Rock, Arkansas, Tuesday Coffee
+amstories 1857: 1160 pages, 265 days, picked 30 | New Goods Just Received | Terms Of the Daily Atlas | Farm In Charles City County F0R
+amstories 1858: 1202 pages, 273 days, picked 30 | e Civil Appropriation Bill was taken up. River News | Douglas And The Democracy | Commercial Intelligence Disastrous Floods At Tie West
+amstories 1859: 1202 pages, 261 days, picked 30 | For the Yorkville Enquirer. LETTER FROM CHARLESTON | A Jour printer engaged an Office at | Nothing Else Does Me ANY Good
+amstories 1860: 1231 pages, 269 days, picked 30 | Give the Devil his due | No. 81. L.. Ell. Trudeau | The Election Of Electors
+amstories 1861: 1206 pages, 260 days, picked 30 | Reply Of Secretary Seward. Department Of State | Relief In Ten Minutes. Bryan3S Pulmonic Waters | Civil Practice In North.Carolina
+amstories 1862: 1301 pages, 287 days, picked 30 | Toilet Goods for the Holidays | States Of America, Dis | Price. Is Cents Each
+amstories 1863: 1371 pages, 275 days, picked 30 | Attempt to Shoot Gov. Yates of Illinois | And the parties separated | The War On The Mississippi
+amstories 1864: 1315 pages, 280 days, picked 30 | For The Fairness Of The Entertainment | His Fees vary from $500 to $500. HIS TERMS ARE CASH | A Circular Note from Gen. Grant 20 his Soldiers
+amstories 1865: 1396 pages, 265 days, picked 30 | Alatbintrr. T,He American Hay And Cotton | P O Q Try ! Summing Up. By A Poor Attorney | The First National Bank
+amstories 1866: 1420 pages, 281 days, picked 30 | The Radical Candidate For Judge | Voice OF East Tennessee UniOn- Isis | Terms For The Weekly For The Campaig In, Terms-Daily
+amstories 1867: 1396 pages, 279 days, picked 30 | Advice For The People | Government Sales. Rge Sale Of Public Property | The Prince Napoleon Dinner a the White House. g
+amstories 1868: 1330 pages, 290 days, picked 30 | Good. we'll Bought, Sell Them | G. W. MORRIS, Chairman S. Z. GATHER, Secretary | Disaster to the Sea Bird
+amstories 1869: 1275 pages, 292 days, picked 30 | Banquet Of the Royal London Yacht Club The Prcsidcnrs Message and English News paper Enterprise | An Appeal to our Citizens | Foreign News. 50 H9Ia By Atlantic Cable. '-
+amstories 1870: 1267 pages, 278 days, picked 30 | CONNECTICUT. alton in New Haven. Emancipation Gel | MAKE THE MAN. Did You Fever Think | The Southern Road. LOUISVILLE. A Policeman Shot by q Tennessee DarIkey, Fleeing from Justice
+amstories 1871: 1339 pages, 294 days, picked 30 | important to Mill Owners | About Public Measures and Men | T o. o. f. DIRECTORY. Odd Fellows' Hall. corner Main and North Court streets
+amstories 1872: 1320 pages, 291 days, picked 30 | From Our Regular Correspondent | Sale of Valuable Mining and Manufactu ring Property | Every One To His Business
+amstories 1873: 1441 pages, 287 days, picked 30 | Wore murder. committed BY Poor 10 | as near as could be ascertained, up tC the time the stock exchange closed: | To The West! To The West 4!
+amstories 1874: 1432 pages, 300 days, picked 30 | See the Great Watch Offer ! WE WANT AGENTS | Thirty Years Experience Of an Old Nurse | Inform Classification Of Cotton
+amstories 1875: 1408 pages, 295 days, picked 30 | First Edition. The Day Suit. Further Argument On The Motion For New | The Texas Press Association | THE COMPROMISE QUESTION. Large Meeting in the Fourth District
+amstories 1876: 1422 pages, 296 days, picked 30 | A Treasury Girl's Testimony | AN ACT for the relief of the taxpayers OF the State and for other purposes | T,Yygry Burned. With Loss Of Life
+amstories 1877: 1474 pages, 308 days, picked 30 | New York Herald Friday April 81 Ls77-Triple Sheet | Thanksgiving Proclamation. BY THE PRESIDENT | Hay While The Sun Shines
+amstories 1878: 1397 pages, 295 days, picked 30 | Special. Notices. Diseases Of The Nervous System | Details Of The Failure | R8Go and hear it! Board of Health
+amstories 1879: 1409 pages, 300 days, picked 30 | Nevada State Legislature. Ninth Session. Senate | After This Date Save 25 To So | Republican Platform In A Nutshell
+amstories 1880: 1441 pages, 299 days, picked 30 | The Son of Chief Joseph Shooting Nickels and Glass Balls | IN There will be held a Peach Festival | Illinois Central Railroad Co To The Public
+amstories 1881: 1440 pages, 292 days, picked 30 | Art Schools-City. For Bows and Young Men-Country | OFFICIAL. Proceedings of the Board of Pilot Commissioners | Round Trip Tickets slST TENNESSEE AND VIRGINIA RATES re
+amstories 1882: 1451 pages, 301 days, picked 30 | Now The Pope Took 1T. Star Route Gases | Statement Made IN nd BE- R OATHE | TIE GERMAN FESTIVAL. Eighth Annual Assembly of the Pacific Turn. Bezirk - The Public Welcome to
+amstories 1883: 1452 pages, 306 days, picked 30 | In A Sleeping Car, A Spoopendyke Sketch | Ohio Division. North Carolina Division. STATIONS. CONNECTIONS | A Qualified Voter Who Was Not Per- mItted TO Qualify
+amstories 1884: 1420 pages, 314 days, picked 30 | Editors OF the Times | Washington Street. Delinquent Sale | How to Dress for n Picture
+amstories 1885: 1417 pages, 309 days, picked 30 | OVERF'RESSURE. Two Stories That Illustrate the Defects I'm Our Educational Systems | CURRENT NEWS NOTES. ,u,;,ed Down from the Late Tclcgra'ns.J | stop-Oyers En- Route to New Orleans
+amstories 1886: 1543 pages, 315 days, picked 30 | Changes in the Signal Service | MISCELLANEOUS. Read What the People Say ABOUT THE HEDGE FENCE | The MARYLAND Game Laws.-The
+amstories 1887: 1539 pages, 313 days, picked 30 | A Dead Sure Thing on Frank Gillett | Attempted Suicide Without CAUSE. Special to the Gazette | Not In Favor Of Violence
+amstories 1888: 1459 pages, 315 days, picked 30 | Banking Houses. Sacramento Bank | A Washington Woman's Clothes | Our Field Of Success
+amstories 1889: 1459 pages, 319 days, picked 30 | Bank Of Minnesota. Financial | The Queen Approves Of Sir Julian | State Press Gang. Meeting At Grand Rapids
+amstories 1890: 1451 pages, 323 days, picked 30 | All Lin Went Too Ear | FRANCE EXCITED About the New American Tariff Law | FROM SEVEN UP. The Scores Made Yesterday by Com. pany A
+amstories 1891: 1519 pages, 332 days, picked 30 | Doanoke Hospital. Inquiry For Offers Of Real Estate | Russian soldiers Killed by Pirates | LUNCH. At all bours-day and night-at SANTA FE SALOON
+amstories 1892: 1524 pages, 324 days, picked 30 | Care and Use OF Writing Material z. w. Osborne, Sup't Union Co | The Condition OF Labor Under Two Tar | As Viewed By The Men
+amstories 1893: 1613 pages, 328 days, picked 30 | 1T Should Be In Every House | A Bridge For Lexington | THE LATEST NEWS. Sparks from the Wires--Most Important Events Throughout the World for a Week
+amstories 1894: 1594 pages, 325 days, picked 30 | Supported by a strong and COM peteut cast Of characters in rolhCking. music comedy | The New Mt. Vernon Hotel | COMBINED WORK AND PLAY. How the Children Helped Their Father to Irrigate Ills Farm
+amstories 1895: 1654 pages, 327 days, picked 30 | CHIEF JUSTICE FULLER Briefly Discusses the Decision of the South Carolina Registration Case | These Sales Always Save Icu Many Dollars. Greai Mark Down in our Six Department | 616 THIRD RACE-Half mile: two-year
+amstories 1896: 1669 pages, 331 days, picked 30 | The News of Brooklyn | offered Him a Steady job | the United States itself? A. An enormous increase
+amstories 1897: 1606 pages, 337 days, picked 30 | Senate Committee ON the Treaty | xECEEVED by l. P. B A r r E d A, On every Steamer | Why Two Ears Are Necessary
+amstories 1898: 1724 pages, 346 days, picked 30 | Noticed This Before? You Probably Have and May Have Spoken About It | Kent Struck By Cars And Killed | At Smith Center. June :
+amstories 1899: 1834 pages, 341 days, picked 30 | SPANISH CABINET RESIGNS ON Account of Differences With Re nard to National Defense | BOARD OF TRADE DINNER. Preparations Made for the Banquet in the J. C. Club | Health Conditions In london
+amstories 1900: 1904 pages, 341 days, picked 30 | Come Yourself and Bring The Children | Volume 42. Blake Treasure D. F The Stafford Springs Electric Light And Gas Company | .DALY'S TURF WINNINGS. He Was Not Afraid to Carry the Roll I'm His Inside Pocket
+amstories 1901: 1896 pages, 340 days, picked 30 | THE MIDNIGHT TEST Particulars Of the Sale and the Later Development Work | Known In Other Lands | Religious Orders In Philippines
+amstories 1902: 1985 pages, 346 days, picked 30 | FOR INCREASE OF CAPITAL. Fees That the Secretary of State Must Collect | HENRY RECALLS HIS VISIT. Prince Speaks in Highest Terms OF America and Her People | Liverpool Cotton Futures. Cotton at the Ports
+amstories 1903: 2075 pages, 344 days, picked 30 | J. D. Rockefeller Is In Control Of U. S. Steel Co | African Rubber a Biz Success | Reviews And Criticisms Of The Books Of The Day
+amstories 1904: 2157 pages, 347 days, picked 30 | ONLY THEIR OWN SHARE FOR NEGROES Louisiana Legislature May Divide State S School Taxes | We Wish Them Success | GETS LIFE SENTENCE. John Thomas Patrick Convicted Of Murder of John D. Irwin
+amstories 1905: 2234 pages, 349 days, picked 30 | SOME PARTISAN SLEEVES. Approved Styles Sent Over to America from France | SEASON OF REAL HOLIDAY IN ENGLAND Special Cablegram to The Star | SUGAR At FOUR CENTS Probable Meeting Rate Between Old and New Crops
+amstories 1906: 2363 pages, 349 days, picked 30 | HEADQUARTERS Moved to Ep1-is | BAND WILL PLAY At ST. Marys Park This Afternoon at Three O'clock-The Program | Perfect Dining Car Service
+amstories 1907: 2316 pages, 348 days, picked 30 | BANKS GONE. Herald Gifts Greatly in Demand More Have Been Ordered | Government Securities. Burned Up $40, 900 | c, n, & l. Stockholders Meeting
+amstories 1908: 2377 pages, 347 days, picked 30 | MAY BE BLACK HAND. Cincinnati Police Hold Italian for Threatening Public officials | the man aid not smile ana made no e | Committee Favors State Buying The Bridge
+amstories 1909: 2367 pages, 349 days, picked 30 | WE MUST GROW OLD. Problem That Has Tsrmented Men Q. Science Is Still unsolved | The Indian Medicine Man | Patrick Calhoun as he appears in court
+amstories 1910: 2381 pages, 354 days, picked 30 | DO 1T NOW Tacoma People should Not Wait Until Ii Is Too Late | CENSUS EnUMERA1CRS NAMED. All Stood a Civil Service but few, If any, Democrats are Named | BUREAU OF MINES Bill Passes Senate for Its Organization. LAW BESTOWS LARGE POWERS
+amstories 1911: 2497 pages, 344 days, picked 30 | Rest And Health 70 Mother And Child. A | Is Conspiracy Possible? Did You &c | Arrest Made In Case Of Murder
+amstories 1912: 2560 pages, 351 days, picked 30 | Judge Has Something On Mere Critic, After All | Earth Gives Way, Man Is Dragged From Deep Abyss | Judge De Lacy Scores Moving Picture Shows
+amstories 1913: 2557 pages, 352 days, picked 30 | Will Make Race For Secretary Of State | TWINS TANGLE PLAN FOR SUPPORT Extra Arrival Upsets Financial Arrangement Made by Couple Who Separated Quickly | Dinner for Miss Webb
+amstories 1914: 2512 pages, 354 days, picked 30 | Scenes In Busy Belgian Town | Sons Of Revolution On Unique Pilgrimage | Mother Jones To Speak Here Memorial Day
+amstories 1915: 2622 pages, 353 days, picked 30 | JOYCE WIFI Leaves All But ST of the Estate to Three Daughters and One Son. & | u S. Officials Will Enforce Strictly Federal Laws Regarding Open Season for Shooting Of Wild Fowl | FLAG OF VALOR Banner OF Chnkscurs One OF Greatest Honors in Army Of French Republic
+amstories 1916: 2643 pages, 358 days, picked 30 | WESTERN FARMERS BUSY. Another Week Will Probably See End of Planting | Pass Child Labor Bin Next week | Is Going On In Germany As Told In The Newspapers We Get From Teuton Empire!
+amstories 1917: 2673 pages, 356 days, picked 30 | Dismissed School Teacher Will Sue Board For $500 | Bob White Tie Song Bird | Mrs. Harry P, Deuel. Buried With Simple And Private Service
+amstories 1918: 2613 pages, 353 days, picked 30 | c.r, Of COW .nd Her c.lf | Pennsylvania and Nearby Men on Casualty Lists ARMY Killed i'm Action | Colored People Of Parks Want A Chapel
+amstories 1919: 2882 pages, 359 days, picked 30 | Three Schools Tie In Fire Drill Tine | When Did Civil War End | TRIBUTE TO SOLDIERS Southern Stntes Pay Honor. to Men Who Fought in War or Another Day
+amstories 1920: 2963 pages, 362 days, picked 30 | At 1-3 Less Sample Hats, $14.5O to $3.50 Regularly $21.75 to $33.75 Fall and Winter Hats | Restoration To Entry Of Ianns N National Forest | GOVERNMENT TO SHOW TROPHIES Oklahoma State Fair To Have Exhib- it's From Late War
+amstories 1921: 2729 pages, 356 days, picked 30 | Vacation School Will Open Monday | Q. S. Enjoys Confirmed | Touchdown Wins For Penis Grove
+amstories 1922: 2650 pages, 352 days, picked 30 | A Purchase Fund The Carnegie Institute Raises S24O.000 for Art | Results of the Election. Voters Dissatisfied With Democrats as Well ms Republicans | 1t Should Be Wilson Hall
+amstories 1923: 2664 pages, 355 days, picked 30 | the largest ever held. Grand Patriarch William G | 7.2s INCHES IN RICHMOND. Scores Rescued as Water Gets Ten to Fifteen Feet Deep | Ordered Opened In Hunt For Rich JeUeIs
+amstories 1924: 2637 pages, 359 days, picked 30 | Cuban War Secretary On Leave Of Absence | DAVIS TO RUN FOR GOVERNOR Present Attorney-G General Will Seek To Succeed .. Brandon | infant HIT BY ARROW. Weapon in Boys Hand Nearly Causes Loss Of Eye
+amstories 1925: 2810 pages, 353 days, picked 30 | MARKETING BILL BEFORE CONGRESS Measure Proposing Coop GRAFTON for Farmers Benefit Offered in Both Houses | SUPREME BODY HOLDS AGAINST GEO. SHIELDS Interference and Attack on Klan Parade Was Not Justified | Cash Your Fair Checks
+amstories 1926: 2921 pages, 361 days, picked 30 | Mrs. Hood Is Honored | Navy Is Peeved At Poor Showing In Air Contests | PAY AS YOU CO., So Says Senator COuZens
+amstories 1927: 3202 pages, 360 days, picked 30 | Making the Home Party a Success BY LYDIA LIE BARON WALKER | City Higher Ups Given Pay Raise; UndGrlings TO Wait | POLICE BUY AIRPLANES Captain and Three Aides In Gary Take to Flying
+amstories 1928: 3066 pages, 361 days, picked 30 | LEGION BUSY Soldiers of All Wars Now in County To Be Listed | News Of The Ball Clubs This Week | Posters Are Ready. Mitchell Lectures Tomorrow
+amstories 1929: 3058 pages, 359 days, picked 30 | INVITED TO PHILIPPINES Governor General Davis, Donor of Tennis Trophy, Seeks French Players as His Guests | FACTORY TO EXPAND Allison Firm to Get New Buildings | Finds Way to Stop Attack Of Fits
+amstories 1930: 3071 pages, 359 days, picked 30 | Rev. Peterson Speaks Before Seattle Group | NATIONAL GUARD CAMP Mobilization Orders For the I98th A. A. Regiment Expected Daily | William J. Burns Put On Trail of Mosquito
+amstories 1931: 3082 pages, 362 days, picked 30 | Will Broadcast Turf Classic | San Benito to Get w. 7. Grant Store | E.. O. P. Candidate For Senate Was Visitor In City Wednesday; Feels Confident Of Nomination
+amstories 1932: 2802 pages, 356 days, picked 30 | Salvation Army Captain Is Saved From Prison | Rukeyser Asks Bond Issue As Relief Base | Prevention Of Property Sale Taken To Court
+amstories 1933: 2696 pages, 355 days, picked 30 | 2 Sons of Millionaires Try To Run Away to Sea | Reports Trends And Prospects Of Leading Organizations | the special Senate Investigating Com
+amstories 1934: 2920 pages, 359 days, picked 30 | Ernst Loses Gains; Illness Near Crisis | AGENCIES LISTED TO AID TRAVELLER Accurate Information Avail. able in Many Cities of Latin America | Farm Debts Will Be Utah Campaign Issue
+amstories 1935: 2961 pages, 355 days, picked 30 | SEN. COSTICAN MOVES TO CURB COURT POWERS Introduces Bill Amending Constitution to Protect Liberal Laws | CAMMERER PRAISED FOR WORK IN PARKS Fine Arts Commission Commends Organization for Condition of Parks | GAMES SATURDAY Pacific Coast League
+amstories 1936: 3213 pages, 362 days, picked 30 | Joe Louis Needs Jack Blackburn By DAN PARKER | Major Features and Notes | Couple Honored On Anniversary
+amstories 1937: 3293 pages, 360 days, picked 30 | Election Is To Be Feature, Rainbow Meeting Saturday | Interest Is High In Liquor Trial | BY the Associated Press
+amstories 1938: 3244 pages, 354 days, picked 30 | Contract Party H0n0ry Mrs. William W. YOUNG | Director Finds Work on Tropic Island Unique | Ex-Police Head And ; Guilty
+amstories 1939: 3249 pages, 360 days, picked 30 | Anti Bill Is Law in New York | Week End at White Lake | Women Voters Have Four-Point Program For Congress Calls Members to Mark Government Day On January 16
+amstories 1940: 3117 pages, 361 days, picked 30 | Sick and Suffering Are Learning the Truth | Tiny Town 10 Be Set Up AT Friendship House | Current Comments Written From Washington
+amstories 1941: 3137 pages, 359 days, picked 30 | Drop in June Oil Stocks Reported by Mines Bureau | W. H. Davis Heads Job Service Board | Practice Gas Attacks Are Held in Britain
+amstories 1942: 3235 pages, 362 days, picked 30 | BOB TALES By BOB MURPHY Sports Editor | Take Advantage Of ths Low 6-Day Rate ; Lines 6 Days $l.A | 5000 Secures 12O-Acre Farm
+amstories 1943: 2369 pages, 352 days, picked 30 | Pick OF The Air Today National sroadeastIno Company | Answer To Last Weeks Puzzle | Shaffer Estate Settled AT Chicago Hearing
+amstories 1944: 3384 pages, 365 days, picked 30 | 164 Permits Total $3.50, 1S1 for Week | Guard Slain, Conflicts Shot in Break | Gets It Below The Belt
+amstories 1945: 3257 pages, 358 days, picked 30 | Out-Of-Town Real Estate | Would End Franco Rule | Building Permits Total $50,566 For November
+amstories 1946: 3081 pages, 361 days, picked 30 | $4,000 Drive For Memorial Starts On Nou. l8 | Probation Officer Holds 2 Year-Old Child Incommunicado | Two Sections Only In 1odoy's Sunday Star
+amstories 1947: 3208 pages, 359 days, picked 30 | See need for resistance to defend civil riqhts | Lake Forest P-TA Plans Benefit Supper | Maryland Sales Tax Nets $5,702,622 as Repeal Fight Begins
+amstories 1948: 3525 pages, 360 days, picked 30 | Gasoline Made From ShuIe, Coal And Natural Gas in New Process | Philadelphia Radio Station SAYS ,Saboteurs' Cut Cable | Going to Put Your Machinery in COLD STORAGE?
+amstories 1949: 3685 pages, 358 days, picked 30 | Silver Spring Silver Spring | Part Played by Strike | Saturday Is Clean Up Day At Cemetery
+amstories 1950: 3901 pages, 357 days, picked 30 | MT. and Mrs. E. Rice. who have | Scarborough Returns Second Contract, Asks Raise Instead Of Cut | AROUND TOWN WITH Title Editor
+amstories 1951: 3958 pages, 360 days, picked 30 | Wind, Hail Damage Severe in Area of Rosebud | American Labor Woos Its Fellow Workers in Latin Countries | Three State Negroes To Go South With Minnesota Guard Force
+amstories 1952: 3956 pages, 356 days, picked 30 | Bond Purchases Up Here But Are Lower Elsewhere | e in the track contest | Minnesota, Headed for Defeat, Rallies to Beat Howkeyes, 77-7
+amstories 1953: 4041 pages, 359 days, picked 30 | Winning Shooters Awarded Medals | Aussie-U. 5. Battle Expected as National Doubles Open Today | Defense Aide Calls U. 5. Vulnerable 10 A-bomb
+amstories 1954: 4056 pages, 362 days, picked 30 | Eisenhower Names ; New High Officials | Judge Walsh Praises AAA Group for Aid To Traffic Court | Red Chinese Make Hit-Run Raid On Nationalist Island
+amstories 1955: 4170 pages, 360 days, picked 30 | Crop Outlook Good; Farmer Expecting $4,000 On 4 Acres | Eden Halls u. 5. Security Stand | TAKE PART IN LIFE-SAVING Mrs. Harold e. Wickham Has An nounced Members To Take Part
+amstories 1956: 4837 pages, 365 days, picked 30 | Open Letter to Retired or Inactive Reserve Officers | 43 Permits to Drive Revoked Here in Week | New Alexandra Hospital To Be on Seminary Road
+amstories 1957: 4945 pages, 360 days, picked 30 | W J T Y Channel H. Jackson | New Votes For Civil Rights | Mayor Cites Fire Prevention Week
+amstories 1958: 4345 pages, 332 days, picked 30 | Perez Jimenez to Seek U. s., Visa | Enemies Dress the Woman | THE POLITICAL MILL New England Democrats Aim High
+amstories 1959: 5036 pages, 352 days, picked 30 | Council Studies Pay Ordinance | Golf Course Survey Approved | SUNDAYS BEST READING Montgomery County Featured in Sunday Star
+amstories 1960: 5289 pages, 358 days, picked 30 | Federal Aid to Schools Complex Subject | How to STOP KILLING YOURSELF BIockouts Call for Quick Check | Mt. Zion No. L Nj. B Chitrch News Rev
+amstories 1961: 5492 pages, 362 days, picked 30 | Things to Come In New Houses | This Summer have fun with your car! | Slightly Longer Day Weighed for Teachers
+amstories 1962: 5697 pages, 363 days, picked 30 | Help Women Part Time Rvrs Payroll Clerk | Social Contacts Warm to Occasion | Republican Party Closes Ranks In Heavy BaIIoting COP Candidates Swept Into Office With Two Exceptions
+amstories 1963: 5597 pages, 363 days, picked 30 | Britain Selling Jets To Red Chinese | Here's how the strong $50 warranty protects you: | A. W. Bradshaw, Sales Agent for American T&T
