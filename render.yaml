@@ -1,7 +1,12 @@
+# Render Blueprint: The Daily Headliner is a static site, so Render serves the
+# site/ folder directly with no server process (free tier, never sleeps).
 services:
   - type: web
-    name: headline-guesser
-    runtime: python
-    plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn HeadlineClass:app --workers 1 --bind 0.0.0.0:$PORT
+    name: daily-headliner
+    runtime: static
+    buildCommand: echo "No build step"
+    staticPublishPath: ./site
+    headers:
+      - path: /data/*
+        name: Cache-Control
+        value: public, max-age=3600
