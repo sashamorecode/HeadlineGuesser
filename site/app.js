@@ -107,10 +107,10 @@ function untilMidnight() {
 
 // ---------- scoring ----------
 const daysOff = (g, actual) => Math.round(Math.abs(Date.parse(g) - Date.parse(actual)) / 864e5);
-// From edition No. 4 (3 Dec 2026) scoring is gentler, since headlines span 1840 to today:
+// From edition No. 3 (2 Dec 2026) scoring is gentler, since headlines span 1840 to today:
 // points halve about every 2.8 years off (1 year = 156, 3 years = 94, 10 years = 16).
 // Earlier editions keep the old rule (zero at 3 years off) so their scores stay comparable.
-const GENTLE_FROM = 4;
+const GENTLE_FROM = 3;
 const points = (off, n) => n >= GENTLE_FROM
   ? Math.round(MAX_POINTS * Math.exp(-off / 365.25 / 4))
   : Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095));
