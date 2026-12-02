@@ -1,7 +1,8 @@
 name: Refresh headlines
 
 # Rebuilds site/data/headlines.json from keyless sources (Wikinews,
-# American Stories). Takes about 30 minutes.
+# American Stories, Wikipedia year pages). Takes about 35 minutes.
+# Existing headlines are always kept; new ones are added to the pool.
 # Puzzles already published are never changed; new days are appended.
 on:
   workflow_dispatch:

@@ -583,6 +583,156 @@ def amstories_link(page: dict, date: str) -> str:
 
 
 # --------------------------------------------------------------------------
+# Wikipedia year pages ("1975", "2024"): dated lists of notable events.
+# CC BY-SA 4.0. Good for years no headline dataset covers.
+
+WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+MONTHS = {m: i for i, m in enumerate(calendar.month_name) if m}
+
+
+def wikitext_to_text(t: str) -> str:
+    t = re.sub(r"<ref[^>]*/>|<ref[^>]*>.*?</ref>", "", t, flags=re.S)
+    t = re.sub(r"<!--.*?-->", "", t, flags=re.S)
+    for _ in range(3):
+        t = re.sub(r"\{\{[^{}]*\}\}", "", t)
+    t = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", t)
+    t = re.sub(r"\[https?://\S+ ([^\]]*)\]", r"\1", t)
+    t = re.sub(r"'{2,}", "", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    return re.sub(r"\s+", " ", html.unescape(t)).strip()
+
+
+def event_to_headline(text: str) -> str:
+    """Turn "Topic: Something happens, killing 12; more detail." into a
+    headline-length line."""
+    text = text.strip(" .")
+    m = re.match(r"^([^:]{3,60}):\s+(.{25,})$", text)
+    if m:
+        text = m.group(2)
+    for _ in range(2):
+        text = re.sub(r"\s*\([^()]*\)", "", text)  # drop parentheticals
+    text = re.split(r";\s|(?<=[a-z]{3})\.\s(?=[A-Z])", text)[0].strip(" .")
+    if len(text) > 140:
+        cut = text[:140].rsplit(", ", 1)[0] if ", " in text[:140] else ""
+        text = cut if len(cut) >= 40 else ""
+    # Anything left unbalanced means the cut landed mid-quote or mid-aside.
+    if text.count("(") != text.count(")") or text.count('"') % 2 or text.count("“") != text.count("”"):
+        return ""
+    text = text.strip(" ,:")
+    return text[:1].upper() + text[1:]
+
+
+def parse_year_page(wikitext: str, year: int) -> list[tuple[str, str]]:
+    """Returns (YYYY-MM-DD, event text) pairs from a year article's Events section."""
+    m = re.search(r"==\s*Events\s*==(.*?)(\n==[^=]|\Z)", wikitext, re.S)
+    body = m.group(1) if m else wikitext
+    out, month, current_day = [], None, None
+    date_re = re.compile(r"^\*+\s*\[?\[?(%s) (\d{1,2})\]?\]?\s*(?:[–—-]|&ndash;)\s*(.*)$" % "|".join(MONTHS))
+    bare_day = re.compile(r"^\*\s*\[?\[?(%s) (\d{1,2})\]?\]?\s*$" % "|".join(MONTHS))
+    for line in body.splitlines():
+        line = line.strip()
+        h = re.match(r"^=+\s*(%s)\s*=+$" % "|".join(MONTHS), line)
+        if h:
+            month = MONTHS[h.group(1)]
+            continue
+        d = date_re.match(line)
+        if d:
+            current_day = (MONTHS[d.group(1)], int(d.group(2)))
+            if d.group(3).strip():
+                out.append((current_day, d.group(3)))
+            continue
+        b = bare_day.match(line)
+        if b:
+            current_day = (MONTHS[b.group(1)], int(b.group(2)))
+            continue
+        if line.startswith("**") and current_day:
+            out.append((current_day, line.lstrip("* ")))
+        elif line.startswith("*") and not line.startswith("**"):
+            current_day = None
+    res = []
+    for (mo, dy), raw in out:
+        try:
+            date = dt.date(year, mo, dy).isoformat()
+        except ValueError:
+            continue
+        res.append((date, wikitext_to_text(raw)))
+    return res
+
+
+def fetch_wikipedia_years(fetcher: Fetcher, rng: random.Random, years: list[int],
+                          per_year: int, today: dt.date, report: list[str]) -> list[dict]:
+    out = []
+    for year in years:
+        params = {"action": "parse", "page": str(year), "prop": "wikitext",
+                  "format": "json", "formatversion": 2, "redirects": 1}
+        data = fetcher.get(WIKIPEDIA_API + "?" + urllib.parse.urlencode(params), min_gap=1.5)
+        wt = ((data or {}).get("parse") or {}).get("wikitext") or ""
+        events = parse_year_page(wt, year)
+        cands = []
+        for date, text in events:
+            if date >= today.isoformat():
+                continue
+            hl = clean_headline(event_to_headline(text))
+            if not hl or not headline_ok(hl):
+                continue
+            cands.append({"headline": hl, "date": date,
+                          "url": f"https://en.wikipedia.org/wiki/{year}#Events",
+                          "image": "", "credit": "Wikipedia", "source": "wikipedia", "section": ""})
+        rng.shuffle(cands)
+        out.extend(cands[:per_year])
+        line = f"wikipedia {year}: {len(events)} events, {len(cands)} usable, picked {min(per_year, len(cands))}"
+        log(line)
+        report.append(line + (" | " + " | ".join(c["headline"] for c in cands[:4]) if cands else ""))
+    return out
+
+
+# --------------------------------------------------------------------------
+# GDELT DOC 2.0 API: titles of news articles worldwide, 2017 onward. Free,
+# no key; cite "GDELT Project". We restrict it to a few wire and public
+# broadcasters for clean, factual headlines.
+
+GDELT_API = "https://api.gdeltproject.org/api/v2/doc/doc"
+GDELT_DOMAINS = ["apnews.com", "npr.org", "bbc.co.uk", "bbc.com", "theguardian.com", "reuters.com", "cbsnews.com", "abcnews.go.com"]
+TITLE_TAILS = re.compile(r"\s+[-|–]\s+(AP News|NPR|BBC News|BBC|The Guardian|Reuters|CBS News|ABC News)\s*$", re.I)
+
+
+def fetch_gdelt(fetcher: Fetcher, rng: random.Random, start: int, end: int, days_per_year: int,
+                per_day: int, today: dt.date, report: list[str]) -> list[dict]:
+    out = []
+    q = "(" + " OR ".join(f"domainis:{d}" for d in GDELT_DOMAINS) + ") sourcelang:english"
+    for year in range(start, end + 1):
+        months = months_until(today, year) or [today.month]
+        days = sorted({random_day(rng, year, rng.choice(months)) for _ in range(days_per_year)})
+        days = [d for d in days if d < today - dt.timedelta(days=2)]
+        got = 0
+        for day in days:
+            ymd = day.strftime("%Y%m%d")
+            params = {"query": q, "mode": "artlist", "format": "json", "maxrecords": 75,
+                      "sort": "hybridrel", "startdatetime": ymd + "000000", "enddatetime": ymd + "235959"}
+            data = fetcher.get(GDELT_API + "?" + urllib.parse.urlencode(params), min_gap=6.0)
+            arts = (data or {}).get("articles") or []
+            picked = []
+            for a in arts:
+                title = TITLE_TAILS.sub("", html.unescape(a.get("title") or ""))
+                text = clean_headline(title)
+                seen = a.get("seendate") or ""
+                if not headline_ok(text) or not re.match(r"\d{8}T", seen):
+                    continue
+                if (a.get("language") or "English") != "English":
+                    continue
+                picked.append({"headline": text, "date": f"{seen[:4]}-{seen[4:6]}-{seen[6:8]}",
+                               "url": a.get("url", ""), "image": a.get("socialimage", ""),
+                               "credit": a.get("domain") or "GDELT", "source": "gdelt", "section": ""})
+            rng.shuffle(picked)
+            out.extend(picked[:per_day])
+            got += len(picked[:per_day])
+        line = f"gdelt {year}: {len(days)} days, {got} headlines"
+        log(line)
+        report.append(line + (" | " + " | ".join(p["headline"] for p in out[-3:]) if got else ""))
+    return out
+
+
+# --------------------------------------------------------------------------
 # The current site file (v1 format from scripts/build_data.py). Its headlines
 # are kept, and puzzles already published are kept exactly as they were.
 
@@ -664,17 +814,18 @@ def build_output(records: list[dict], rng: random.Random, today: dt.date,
                  previous: dict | None = None, days_ahead: int = 120) -> dict:
     """Assemble the client JSON.
 
-    previous: the last headlines.json. Its daily schedule is kept as-is, and
-    every item it references is carried over, so a refresh never changes a
-    past or current day's puzzle.
+    previous: the last headlines.json. All its headlines are carried over (the
+    pool only grows), and its puzzles up to tomorrow are kept exactly, so a
+    refresh never changes a day anyone, in any time zone, may have played.
+    Later days are rescheduled so new headlines show up straight away.
     """
     previous = previous or {}
     seen_ids, seen_text = set(), set()
     items = []
-    old_daily = previous.get("daily") or {}
-    scheduled = {i for ids in old_daily.values() for i in ids}
+    keep_until = (today + dt.timedelta(days=1)).isoformat()
+    old_daily = {d: ids for d, ids in (previous.get("daily") or {}).items() if d <= keep_until}
     for it in previous.get("items") or []:
-        if it["id"] in scheduled:
+        if it["id"] not in seen_ids:
             items.append(it)
             seen_ids.add(it["id"])
             seen_text.add(re.sub(r"\W+", "", it["headline"].lower()))
@@ -708,6 +859,8 @@ def build_output(records: list[dict], rng: random.Random, today: dt.date,
             "huffpost": "HuffPost News Category Dataset (R. Misra, 2022)",
             "wikinews": "Wikinews, CC BY 2.5",
             "amstories": "American Stories dataset (Dell et al., 2023), from Library of Congress Chronicling America scans",
+            "wikipedia": "Wikipedia year articles, CC BY-SA 4.0",
+            "gdelt": "Headlines via the GDELT Project",
         }.items() if any(it["source"] == k for it in items)},
         "count": len(items),
         "items": items,
@@ -776,8 +929,8 @@ def main(argv=None) -> int:
     ap.add_argument("--days-ahead", type=int, default=120,
                     help="schedule daily puzzles this many days past today")
     ap.add_argument("--cache", default=".cache/api", help="raw API response cache (keyless); '' disables")
-    ap.add_argument("--sources", default="huffpost,wikinews,amstories",
-                    help="also: guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
+    ap.add_argument("--sources", default="huffpost,wikinews,amstories,wikipedia",
+                    help="also: gdelt (often rate-limited), guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--guardian-from", type=int, default=1999)
     ap.add_argument("--guardian-days-per-year", type=int, default=12)
@@ -798,6 +951,13 @@ def main(argv=None) -> int:
     ap.add_argument("--amstories-per-year", type=int, default=30)
     ap.add_argument("--amstories-mb", type=int, default=40,
                     help="MB of each year's archive to stream")
+    ap.add_argument("--wikipedia-from", type=int, default=1964)
+    ap.add_argument("--wikipedia-gap-to", type=int, default=2003)
+    ap.add_argument("--wikipedia-recent-from", type=int, default=2023)
+    ap.add_argument("--wikipedia-per-year", type=int, default=80)
+    ap.add_argument("--gdelt-from", type=int, default=2023)
+    ap.add_argument("--gdelt-days-per-year", type=int, default=30)
+    ap.add_argument("--gdelt-per-day", type=int, default=5)
     ap.add_argument("--report", default="", help="write a short build report here")
     ap.add_argument("--to", type=int, default=this_year)
     args = ap.parse_args(argv)
@@ -842,8 +1002,18 @@ def main(argv=None) -> int:
     if "wikinews" in sources:
         records += fetch_wikinews(fetcher, random.Random(args.seed + 4), args.wikinews_from, args.wikinews_to,
                                   args.wikinews_days_per_year, args.wikinews_per_day, today)
+    if "wikipedia" in sources:
+        years = list(range(args.wikipedia_from, args.wikipedia_gap_to + 1)) + \
+            list(range(args.wikipedia_recent_from, today.year + 1))
+        records += fetch_wikipedia_years(fetcher, random.Random(args.seed + 6), years,
+                                         args.wikipedia_per_year, today, report)
+    if "gdelt" in sources:
+        records += fetch_gdelt(fetcher, random.Random(args.seed + 7), args.gdelt_from, today.year,
+                               args.gdelt_days_per_year, args.gdelt_per_day, today, report)
+    if args.report and report:
+        Path(args.report).write_text("\n".join(report) + "\n")
 
-    if not records:
+    if not records and not (previous or {}).get("items"):
         log("No headlines collected; not writing output.")
         return 1
 
