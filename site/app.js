@@ -152,6 +152,79 @@ function showStats(highlight) {
 document.addEventListener('click', e => { if (e.target.id === 'statsBtn') showStats(); });
 document.getElementById('stats').addEventListener('click', e => { if (e.target.id === 'stats') e.target.close(); });
 
+// ---------- everyone's scores (api/scores.js) ----------
+// One anonymous submission per device per edition; the server answers with today's distribution.
+function deviceId() {
+  let id = store('device');
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    store('device', id);
+  }
+  return id;
+}
+
+async function fetchCrowd(n, score) {
+  const sent = store('sent:' + n);
+  const r = sent
+    ? await fetch(`/api/scores?n=${n}`)
+    : await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n, score, device: deviceId() }) });
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  if (!sent) store('sent:' + n, true);
+  // Make sure the player is in the picture even if a cached GET came back before their score landed.
+  if (sent && !d.counts[score]) { d.counts[score] = 1; d.total++; }
+  return d;
+}
+
+// Share of other players who scored strictly lower.
+function beatPct(d, score) {
+  if (d.total <= 1) return null;
+  let lower = 0;
+  for (const [s, c] of Object.entries(d.counts)) if (+s < score) lower += c;
+  return Math.round(100 * lower / (d.total - 1));
+}
+
+const BIN = 50, NBINS = 1000 / BIN; // 20 bins; 1000 joins the top bin
+function crowdChart(d, score) {
+  const W = 320, H = 132, top = 22, base = H - 20;
+  const bins = new Array(NBINS).fill(0), all = [];
+  for (const [s, c] of Object.entries(d.counts)) {
+    bins[Math.min(NBINS - 1, Math.floor(+s / BIN))] += c;
+    all.push([+s, c]);
+  }
+  // Smooth curve: a Gaussian kernel density over exact scores, scaled to the bars.
+  const mean = all.reduce((t, [s, c]) => t + s * c, 0) / d.total;
+  const sd = Math.sqrt(all.reduce((t, [s, c]) => t + c * (s - mean) ** 2, 0) / d.total) || 80;
+  const bw = Math.max(25, 1.06 * sd * d.total ** -0.2);
+  const dens = x => all.reduce((t, [s, c]) => t + c * Math.exp(-0.5 * ((x - s) / bw) ** 2), 0) / (bw * Math.sqrt(2 * Math.PI));
+  const pts = [];
+  for (let x = 0; x <= 1000; x += 10) pts.push([x, dens(x) * BIN]);
+  const peak = Math.max(1, ...bins, ...pts.map(p => p[1]));
+  const X = v => (v / 1000) * W, Y = v => base - (v / peak) * (base - top);
+  const bw2 = W / NBINS;
+  const mine = Math.min(NBINS - 1, Math.floor(score / BIN));
+  const bars = bins.map((c, k) => c ? `<rect class="cb${k === mine ? ' me' : ''}" x="${(k * bw2 + 1).toFixed(1)}" y="${Y(c).toFixed(1)}" width="${(bw2 - 2).toFixed(1)}" height="${(base - Y(c)).toFixed(1)}" rx="2"><title>${k * BIN}–${k === NBINS - 1 ? 1000 : k * BIN + BIN - 1}: ${plural(c, 'player')}</title></rect>` : '').join('');
+  const line = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+  const area = `${line}L${W} ${base}L0 ${base}Z`;
+  const mx = X(score), anchor = mx < 30 ? 'start' : mx > W - 30 ? 'end' : 'middle';
+  const ticks = [0, 250, 500, 750, 1000].map(v => `<text x="${X(v)}" y="${H - 4}" text-anchor="${v === 0 ? 'start' : v === 1000 ? 'end' : 'middle'}">${v}</text>`).join('');
+  return `<svg class="crowd-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution of today's scores, with yours marked at ${score}">
+    <path class="ck-area" d="${area}"/>${bars}<path class="ck-line" d="${line}"/>
+    <line class="ck-base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
+    <line class="ck-you" x1="${mx}" x2="${mx}" y1="${top - 6}" y2="${base}"/>
+    <text class="ck-youlabel" x="${mx}" y="${top - 10}" text-anchor="${anchor}">You · ${score}</text>
+    <g class="ck-ticks">${ticks}</g></svg>`;
+}
+
+function crowdHTML(d, score) {
+  const pct = beatPct(d, score);
+  const head = pct === null
+    ? `You're the first to file today.`
+    : `You beat <b>${pct}%</b> of players`;
+  return `<div class="crowd-head">${head}</div>${crowdChart(d, score)}
+    <div class="crowd-foot">${plural(d.total, 'player')} today</div>`;
+}
+
 // ---------- front page ----------
 function home() {
   const n = puzzleNumber();
@@ -299,9 +372,11 @@ function play() {
   async function results() {
     const score = total();
     const answers = await Promise.all(ids.map(reveal));
-    const text = `Headliner No. ${n} · ${score}/1000\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
+    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
+    let text = shareText(null);
     app.innerHTML = `<article class="desk">
       <div class="final-score"><b>${score}</b><span>/ 1000</span></div>
+      <section class="crowd" id="crowd" aria-live="polite"><div class="crowd-head muted">Checking the other desks…</div></section>
       <ol class="clips">${ids.map((i, k) => {
         const g = st.guesses[k], r = answers[k];
         return `<li><span class="sq">${square(g.off)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a>
@@ -311,6 +386,14 @@ function play() {
       <div class="row"><button id="shareBtn" class="btn" type="button">Share</button><button class="btn ghost" id="statsBtn2" type="button">Stats</button></div>
       <p class="fine-print">Next in ${untilMidnight()}</p>
     </article>`;
+    fetchCrowd(n, score).then(d => {
+      const box = document.getElementById('crowd');
+      if (!box) return;
+      box.innerHTML = crowdHTML(d, score);
+      const beat = beatPct(d, score);
+      text = shareText(beat);
+      document.getElementById('shareText').textContent = text;
+    }).catch(() => { const box = document.getElementById('crowd'); if (box) box.hidden = true; });
     document.getElementById('statsBtn2').onclick = () => showStats(bucketOf(score));
     document.getElementById('shareBtn').onclick = async e => {
       const btn = e.currentTarget;

@@ -8,7 +8,7 @@ Headlines come from the [News Category Dataset](https://www.kaggle.com/datasets/
 
 ## How it works
 
-Headliner is a static site with no server. Everything lives in `site/`:
+Headliner is a static site plus one small serverless function for the score curve. The game lives in `site/`:
 
 | File | What it does |
 | --- | --- |
@@ -19,6 +19,21 @@ Headliner is a static site with no server. Everything lives in `site/`:
 - **Daily puzzle**: puzzle #1 is 30 Nov 2026. The puzzle number is the days since then, in the player's local time. Each puzzle has one headline from each of five different years.
 - **Stats and streaks** are kept in the player's browser (localStorage). Daily progress and each headline's start time are saved, so reloading neither resets the 30-second clock nor gives a second try.
 - **Answers are hidden**: dates and article links are encoded in the data file and only decoded to check an answer or to reveal it after the round. Links are hidden too, because HuffPost link ids contain a timestamp. Records are shuffled so their position gives nothing away. A determined player can still decode the file in dev tools, as with any game that runs fully in the browser, but that only affects their own stats.
+
+## Everyone's scores (the bell curve)
+
+After the last headline, the results page shows a histogram and smooth curve of everyone's scores for that edition, marks yours, and says what share of players you beat. The share text gets a `beat N%` too.
+
+- `api/scores.js` is a Vercel serverless function. `POST /api/scores` records `{ n, score, device }` and returns the distribution; `GET /api/scores?n=7` just reads it.
+- Data lives in a free **Upstash Redis** database: one hash per edition, `hl:dist:<n>`, mapping each exact score to a count. Nothing personal is stored.
+- Spam guard: each browser gets a random device id, and each device counts once per edition. Each IP (stored only as a salted hash) counts at most 25 times per edition. The server also rejects scores outside 0 to 1000 and editions other than today (give or take a day for time zones).
+- If the database is not connected, or the site runs somewhere without the function (Render, `python3 -m http.server`), the chart quietly hides and the game works as before.
+
+### One-time setup on Vercel
+
+1. In the Vercel project, open **Storage**, choose **Create Database**, pick **Upstash for Redis** (free plan), and connect it to this project. Leave the environment variable prefix blank. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project's environment variables. (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work if you create the database on upstash.com yourself.)
+2. Optional: add a `SCORE_SALT` environment variable with any random string, used when hashing IPs.
+3. Redeploy.
 
 ## Run locally
 
@@ -43,4 +58,4 @@ The output is deterministic. Changing the filter or the seed changes every daily
 The site is static: no build step, just serve the `site/` folder. Both hosts are configured:
 
 - **Vercel** (`vercel.json`): publishes `site/`. Every push to `main` deploys, and pull requests get preview links.
-- **Render** (`render.yaml`): a Blueprint for a static site that publishes `site/`.
+- **Render** (`render.yaml`): a Blueprint for a static site that publishes `site/`. Render static sites cannot run `api/`, so the score curve is Vercel only.
