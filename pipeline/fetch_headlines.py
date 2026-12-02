@@ -137,7 +137,7 @@ def clean_headline(text: str) -> str:
     # Guardian titles sometimes end with " | Firstname Lastname" (opinion bylines).
     text = re.sub(r"\s+\|\s+[^|]+$", "", text)
     letters = [c for c in text if c.isalpha()]
-    if letters and sum(c.isupper() for c in letters) / len(letters) > 0.7:
+    if letters and sum(c.isupper() for c in letters) / len(letters) > 0.45:
         # Old NYT headlines are ALL CAPS; make them readable.
         text = re.sub(r"[A-Za-z]+('[A-Za-z]+)?",
                       lambda m: m.group(0).capitalize(), text.lower())
@@ -353,24 +353,102 @@ def fetch_wikinews(fetcher: Fetcher, rng: random.Random, start: int, end: int,
 
 # Words that mark adverts, notices and page furniture in old newspapers.
 OLD_PAPER_JUNK = re.compile(
-    r"\b(wanted|for sale|for rent|to let|notice|sheriff'?s sale|legal|advertisement|"
-    r"auction|dry goods|groceries|professional cards|boarding|estray|lost|found|"
-    r"proposals|dissolution|administrator|executor|summons|cure[sd]?|pills?|bitters|"
-    r"remedy|tonic|continued|page|column|local|personal|brevities|briefs?|items|"
-    r"mention|markets?|prices|weather|sunday school|church|society|wedding|married|"
-    r"died|deaths?|obituary|birth|poem|poetry|story|chapter|serial)\b", re.I)
+    r"\b(wanted|sale|sales|for rent|to let|notices?|legal|advertisement|auction|goods|"
+    r"groceries|cards?|boarding|estray|lost|found|proposals|dissolution|administrator|"
+    r"executor|summons|cures?|cured|pills?|bitters|remedy|tonic|continued|page|column|"
+    r"local|personal|brevities|briefs?|items|mention|markets?|prices?|weather|school|"
+    r"church|society|wedding|married|died|deaths?|obituary|birth|poems?|poetry|story|"
+    r"chapter|serial|hotel|saloon|store|terms|company|co|insurance|tickets?|office|"
+    r"prospectus|agents?|cash|dollars|directory|received|offer|bargains?|stock|"
+    r"cents|subscribe|subscription|edition|puzzle|recipes?|fashions?|patterns?|"
+    r"meeting|club|lodge|festival|supper|party|dinner|banquet|program|editor|"
+    r"correspondent|letter|from our|special to|by the|mrs|miss|mr)\b", re.I)
+
+# Words that suggest an actual news event; used to rank candidates.
+NEWS_CUES = set("""
+war wars army navy troops battle fight fighting attack attacked invade invasion peace treaty
+killed kill kills slain murder murdered shot shoots dead dies death toll wreck wrecked crash
+fire fires burned burns blaze flood floods storm tornado hurricane earthquake explosion blast
+president congress senate house governor mayor king queen emperor czar kaiser pope prince
+election elected vote votes voters campaign candidate nominated nominee party republican
+democrat democrats republicans bill law laws act court judge jury trial verdict convicted
+strike strikers riot riots mob arrested arrest police jail prison escape lynched
+gold silver bank banks panic tariff tax taxes railroad railway steamer ship ships sinks sunk
+mine miners collapse plague epidemic disease cholera fever outbreak
+germany german germans france french britain british england english russia russian japan
+japanese china chinese spain spanish mexico mexican cuba italy italian turkey canada
+nation national federal state union confederate rebels rebel slavery freedom rights
+wins won lose loses lost defeat defeated victory record new first plan plans bans approves
+rejects demands warns urges seeks signs ends opens closes rises falls soars drops
+""".split())
+
+
+FRAGMENT_ENDS = set("a an the of to for and or but in on at by with from be is are was were as that his her its their our new".split())
+BLOCKLIST = set("penis negro negroes negress nigger darkey darky coon squaw chink jap japs".split())
+# Frequent OCR slips in the scans.
+OCR_FIXES = [(re.compile(r"\bTie\b(?= [A-Z])"), "The"), (re.compile(r"\bU\. 5\."), "U. S."),
+             (re.compile(r"\bTIE\b"), "THE")]
+
+
+def fix_ocr(text: str) -> str:
+    for pat, rep in OCR_FIXES:
+        text = pat.sub(rep, text)
+    return text
+
+
+def _segment(text: str) -> str:
+    """Old headlines stack a banner and decks: keep the first deck that reads
+    like a headline."""
+    parts = re.split(r"(?<=[a-z]{3})[.!;:]\s+|(?<=[A-Z]{3})[.!;:]\s+", text)
+    for p in parts:
+        if len(p.split()) >= 4:
+            return p.strip()
+    return text
 
 
 def plausible_ocr_headline(text: str, vocab: set[str]) -> bool:
-    words = re.findall(r"[A-Za-z']+", text)
-    if not 4 <= len(words) <= 16:
-        return False
-    if re.search(r"[^A-Za-z0-9 ,.;:'\-?!$&]", text):
-        return False
+    return ocr_score(text, vocab) is not None
+
+
+def ocr_score(text: str, vocab: set[str]) -> float | None:
+    """None if the text looks like OCR noise, an advert or page furniture;
+    otherwise a score where higher means more like a news headline."""
+    tokens = text.split()
+    if not 4 <= len(tokens) <= 14:
+        return None
+    if re.search(r"[^A-Za-z0-9 ,'\-?!$%.]", text):
+        return None
     if OLD_PAPER_JUNK.search(text):
-        return False
-    known = sum(w.lower().strip("'") in vocab for w in words)
-    return known / len(words) >= 0.85
+        return None
+    unknown = 0
+    words = []
+    for t in tokens:
+        w = t.strip(",.?!'\"")
+        if not w:
+            return None
+        if re.fullmatch(r"\$?\d[\d,]*%?", w):  # plain numbers are fine
+            continue
+        if not re.fullmatch(r"[A-Za-z]+(['\-][A-Za-z]+)*", w):
+            return None  # letters mixed with digits or stray symbols
+        if len(w) == 1 and w.lower() not in ("a", "i"):
+            return None
+        if re.search(r"[a-z][A-Z]", w):
+            return None  # "CompaI", "UndGrlings"
+        lw = w.lower()
+        words.append(lw)
+        parts = re.split(r"['\-]", lw)
+        if lw not in vocab and not all(p in vocab for p in parts):
+            unknown += 1
+    if not words or unknown > 1 or unknown / len(words) > 0.2:
+        return None
+    if words[-1] in FRAGMENT_ENDS or tokens[0][:1].islower() or re.search(r"\d\W*$", text):
+        return None  # cut off mid-phrase, or a dateline/address
+    half = len(words) // 2
+    if len(words) % 2 == 0 and words[:half] == words[half:]:
+        return None
+    if any(w in BLOCKLIST for w in words):
+        return None
+    return sum(w in NEWS_CUES for w in words) - 0.5 * unknown
 
 
 def build_vocab(records: list[dict]) -> set[str]:
@@ -431,8 +509,11 @@ def fetch_american_stories(rng: random.Random, years: list[int], per_year: int,
                             continue
                         arts = page.get("full articles") or page.get("full_articles") or page.get("articles") or []
                         for a in arts:
-                            text = clean_headline(a.get("headline") or "")
-                            if not headline_ok(text) or not plausible_ocr_headline(text, vocab):
+                            text = clean_headline(_segment(fix_ocr(re.sub(r"\s+", " ", a.get("headline") or ""))))
+                            if not headline_ok(text):
+                                continue
+                            score = ocr_score(text, vocab)
+                            if score is None or score < 1:
                                 continue
                             lccn = page.get("lccn") or {}
                             title = lccn.get("title") if isinstance(lccn, dict) else ""
@@ -440,23 +521,26 @@ def fetch_american_stories(rng: random.Random, years: list[int], per_year: int,
                                 "headline": text, "date": date,
                                 "url": amstories_link(page, date),
                                 "image": "", "credit": "American Stories / Library of Congress" + (f" ({title.strip()})" if title else ""),
-                                "source": "amstories", "section": "",
+                                "source": "amstories", "section": "", "_score": score,
                             })
         except (OSError, tarfile.TarError, EOFError) as e:
             # A truncated stream ends with an error; keep what we read.
             if not cands:
                 log(f"amstories {year}: {type(e).__name__} {e}")
-        # Spread picks across as many different days as possible.
-        days = list(cands)
-        rng.shuffle(days)
-        picked = []
-        while len(picked) < per_year and any(cands[d] for d in days):
-            for d in days:
-                if cands[d] and len(picked) < per_year:
-                    picked.append(cands[d].pop(rng.randrange(len(cands[d]))))
-        line = f"amstories {year}: {pages} pages, {len(days)} days, picked {len(picked)}"
+        # Best-scoring headline from each day, then the best of those,
+        # so picks are newsy and spread over different days.
+        best = []
+        for d, rows in cands.items():
+            seen_txt = set()
+            rows = [r for r in rows if not (r["headline"].lower() in seen_txt or seen_txt.add(r["headline"].lower()))]
+            best.append(max(rows, key=lambda r: (r["_score"], rng.random())))
+        best.sort(key=lambda r: (-r["_score"], rng.random()))
+        picked = best[:per_year]
+        for p in picked:
+            p.pop("_score", None)
+        line = f"amstories {year}: {pages} pages, {len(cands)} days, picked {len(picked)}"
         log(line)
-        report.append(line + (" | " + " | ".join(p["headline"] for p in picked[:3]) if picked else ""))
+        report.append(line + (" | " + " | ".join(p["headline"] for p in picked[:6]) if picked else ""))
         if report_path:
             Path(report_path).write_text("\n".join(report) + "\n")
         out.extend(picked)
@@ -674,7 +758,8 @@ def main(argv=None) -> int:
     ap.add_argument("--days-ahead", type=int, default=120,
                     help="schedule daily puzzles this many days past today")
     ap.add_argument("--cache", default=".cache/api", help="raw API response cache (keyless); '' disables")
-    ap.add_argument("--sources", default="guardian,nyt,huffpost,wikinews,amstories")
+    ap.add_argument("--sources", default="huffpost,wikinews,amstories",
+                    help="also: guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--guardian-from", type=int, default=1999)
     ap.add_argument("--guardian-days-per-year", type=int, default=12)
