@@ -715,36 +715,54 @@ def build_output(records: list[dict], rng: random.Random, today: dt.date,
     }
 
 
+ERAS = [(0, 1899), (1900, 1945), (1946, 1999), (2000, 2014), (2015, 9999)]
+
+
 def extend_daily(items: list[dict], dates: list[str], old_daily: dict, today: dt.date,
                  days_ahead: int, per_day: int = 5) -> dict:
     """Append puzzle days up to today + days_ahead. Existing days never change.
 
-    Each day gets per_day unused headlines, each from a different year where
-    possible, so a round spans eras.
+    Each day takes one headline from each era in ERAS where possible (so a
+    round always spans old and recent news), all from different years.
     """
     daily = dict(sorted(old_daily.items()))
     used = {i for ids in daily.values() for i in ids}
-    by_year: dict[str, list[str]] = {}
+    by_era: list[dict[str, list[str]]] = [{} for _ in ERAS]
     for it, d in zip(items, dates):
-        if it["id"] not in used:
-            by_year.setdefault(d[:4], []).append(it["id"])
+        if it["id"] in used:
+            continue
+        y = int(d[:4])
+        for k, (lo, hi) in enumerate(ERAS):
+            if lo <= y <= hi:
+                by_era[k].setdefault(d[:4], []).append(it["id"])
     start = today
     if daily:
         start = max(start, dt.date.fromisoformat(max(daily)) + dt.timedelta(days=1))
     day = start
     while day <= today + dt.timedelta(days=days_ahead):
         rng = random.Random(f"daily:{day.isoformat()}")
-        years = [y for y, ids in by_year.items() if ids]
-        if sum(len(by_year[y]) for y in years) < per_day:
+        picks, years = [], set()
+
+        def take(era: dict[str, list[str]]) -> bool:
+            ys = [y for y, ids in era.items() if ids and y not in years]
+            if not ys:
+                return False
+            y = rng.choice(sorted(ys))
+            picks.append(era[y].pop(rng.randrange(len(era[y]))))
+            years.add(y)
+            return True
+
+        for era in by_era:
+            take(era)
+        # Fill gaps (an era with nothing left) from the biggest remaining eras.
+        while len(picks) < per_day:
+            sizes = sorted(range(len(by_era)), key=lambda k: -sum(map(len, by_era[k].values())))
+            if not any(take(by_era[k]) for k in sizes):
+                break
+        if len(picks) < per_day:
             log(f"Ran out of unused headlines at {day}")
             break
-        rng.shuffle(years)
-        picks = []
-        # Round-robin over shuffled years: distinct years first, repeats only if needed.
-        while len(picks) < per_day:
-            for y in years:
-                if by_year[y] and len(picks) < per_day:
-                    picks.append(by_year[y].pop(rng.randrange(len(by_year[y]))))
+        picks = picks[:per_day]
         rng.shuffle(picks)
         daily[day.isoformat()] = picks
         day += dt.timedelta(days=1)

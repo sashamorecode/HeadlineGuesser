@@ -54,13 +54,22 @@ Then open http://localhost:8000.
 
 ## Rebuild the data
 
-Download `News_Category_Dataset_v3.json` from Kaggle, then:
+`site/data/headlines.json` holds about 12,600 headlines from 1840 to 2022, all from sources that need no API key:
+
+| Source | Years | Licence |
+|---|---|---|
+| [American Stories](https://huggingface.co/datasets/dell-research-harvard/AmericanStories) (Library of Congress newspaper scans) | 1840 to 1963 | Public domain |
+| [Wikinews](https://en.wikinews.org) | 2004 to 2011 | CC BY 2.5 |
+| HuffPost (Kaggle News Category Dataset) | 2012 to 2022 | Dataset licence |
+
+`pipeline/fetch_headlines.py` builds it, and the **Refresh headlines** GitHub Action runs it monthly (or on demand). It needs only the Python standard library:
 
 ```bash
-python3 scripts/build_data.py path/to/News_Category_Dataset_v3.json
+python3 pipeline/fetch_headlines.py          # writes site/data/headlines.json
+python3 -m unittest discover -s tests        # offline tests
 ```
 
-The output is deterministic. Changing the filter or the seed changes every daily puzzle, so do it before launch or bump the launch date in `site/app.js`.
+Each run keeps every puzzle already published and appends new days. Each day mixes five eras (pre-1900, 1900 to 1945, 1946 to 1999, 2000 to 2014, 2015 on) from five different years. Dates and links are hidden in each item's `x` field until the player has guessed. Guardian and NYT fetchers are included but off by default because they need keys.
 
 ## Deploy
 
