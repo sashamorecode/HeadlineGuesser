@@ -107,8 +107,14 @@ function untilMidnight() {
 
 // ---------- scoring ----------
 const daysOff = (g, actual) => Math.round(Math.abs(Date.parse(g) - Date.parse(actual)) / 864e5);
-const points = off => Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095)); // zero at 3 years off
-const square = off => off <= 30 ? '🟩' : off <= 180 ? '🟨' : off <= 730 ? '🟧' : '🟥';
+// From edition No. 3 (2 Dec 2026) scoring is gentler, since headlines span 1840 to today:
+// points halve about every 2.8 years off (1 year = 156, 3 years = 94, 10 years = 16).
+// Earlier editions keep the old rule (zero at 3 years off) so their scores stay comparable.
+const GENTLE_FROM = 3;
+const points = (off, n) => n >= GENTLE_FROM
+  ? Math.round(MAX_POINTS * Math.exp(-off / 365.25 / 4))
+  : Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095));
+const square = g => g.pts >= 170 ? '🟩' : g.pts >= 110 ? '🟨' : g.pts >= 40 ? '🟧' : '🟥';
 
 // ---------- masthead ----------
 function masthead() {
@@ -265,7 +271,7 @@ function home() {
   app.innerHTML = `<article class="front">
     <h1 class="banner">When did it run?</h1>
     <p class="deck">5 headlines · 30 seconds each</p>
-    ${st?.done ? `<div class="scoreline"><b>${score}</b> / 1000 &nbsp;${st.guesses.map(g => square(g.off)).join('')}</div>` : ''}
+    ${st?.done ? `<div class="scoreline"><b>${score}</b> / 1000 &nbsp;${st.guesses.map(g => square(g)).join('')}</div>` : ''}
     <a class="btn big-btn" href="#play">${cta}</a>
   </article>`;
 }
@@ -357,7 +363,7 @@ function play() {
     stopTimer();
     const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
     const off = daysOff(g, (await reveal(i)).date);
-    st.guesses.push({ g, off, pts: points(off), timedOut });
+    st.guesses.push({ g, off, pts: points(off, n), timedOut });
     st.startedAt = null;
     st.pending = true;
     save();
@@ -386,7 +392,7 @@ function play() {
       <h1 class="story"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a></h1>
       <div class="verdict">
         <div class="stamp ${g.off <= 30 ? 'good' : ''}"><small>${g.timedOut ? 'Too late' : 'Ran on'}</small>${fmtShort(r.date)}</div>
-        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${square(g.off)} ${plural(g.off, 'day')} off</div></div>
+        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${square(g)} ${plural(g.off, 'day')} off</div></div>
       </div>
       <button id="next" class="btn" type="button">${last ? 'Results' : 'Next'}</button>
     </article>`;
@@ -403,14 +409,14 @@ function play() {
   async function results() {
     const score = total();
     const answers = await Promise.all(ids.map(reveal));
-    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}?r=share`;
+    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g)).join('')}\n${SITE_URL}?r=share`;
     let text = shareText(null);
     app.innerHTML = `<article class="desk">
       <div class="final-score"><b>${score}</b><span>/ 1000</span></div>
       <section class="crowd" id="crowd" aria-live="polite"><div class="crowd-head muted">Checking the other desks…</div></section>
       <ol class="clips">${ids.map((i, k) => {
         const g = st.guesses[k], r = answers[k];
-        return `<li><span class="sq">${square(g.off)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a>
+        return `<li><span class="sq">${square(g)}</span><div><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a>
           <div class="clip-meta">${fmtShort(r.date)} · +${g.pts}</div></div></li>`;
       }).join('')}</ol>
       <div class="share" id="shareText" hidden>${esc(text)}</div>
@@ -619,7 +625,8 @@ fetch('data/headlines.json')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => {
     D = loadData(d);
-    setRange(D.range);
+    // Editions before the wider data keep their 2012-2022 slider.
+    setRange(puzzleNumber() >= GENTLE_FROM ? D.range : null);
     if (D.attribution.length) {
       CREDITS = D.attribution.join(' · ');
     }
