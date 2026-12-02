@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Headliner · Where players come from</title>
+<style>
+  :root { --paper: #f2ede1; --ink: #1d1b16; --muted: #6b655a; --rule: #cfc6b3; --good: #2f6b3a; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 Georgia, 'Times New Roman', serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 16px; }
+  .ctl { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--ink); background: transparent; cursor: pointer; }
+  button.on { background: var(--ink); color: var(--paper); }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr.total td { font-weight: bold; border-top: 2px solid var(--ink); }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  .note { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Where players come from</h1>
+  <p class="sub">Counts are unique devices per day, grouped by the link that first brought them.</p>
+  <div class="ctl" id="ctl"></div>
+  <div class="wrap"><table id="bySource"></table></div>
+  <h2>By day</h2>
+  <div class="wrap"><table id="byDay"></table></div>
+  <p class="note">Finish % = finished ÷ visited. Returning = visits from devices first seen on an earlier day. Tag links with <code>?ref=name</code>.</p>
+</main>
+<script>
+'use strict';
+const EV = ['visit', 'start', 'finish', 'share', 'return'];
+const key = new URLSearchParams(location.search).get('key') || '';
+let range = 7;
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function controls() {
+  document.getElementById('ctl').innerHTML = [7, 14, 30, 90].map(d =>
+    `<button class="${d === range ? 'on' : ''}" data-d="${d}">${d} days</button>`).join('');
+}
+document.getElementById('ctl').onclick = e => { if (e.target.dataset.d) { range = +e.target.dataset.d; load(); } };
+
+async function load() {
+  controls();
+  const r = await fetch(`/api/track?days=${range}${key ? '&key=' + encodeURIComponent(key) : ''}`);
+  if (!r.ok) { document.getElementById('bySource').innerHTML = `<tr><td>Could not load stats (${r.status}).</td></tr>`; return; }
+  const { days } = await r.json();
+  const src = {}, total = {};
+  for (const day of Object.values(days)) for (const [s, c] of Object.entries(day)) {
+    src[s] = src[s] || {};
+    for (const e of EV) { src[s][e] = (src[s][e] || 0) + (c[e] || 0); total[e] = (total[e] || 0) + (c[e] || 0); }
+  }
+  const row = (name, c, cls = '') => `<tr class="${cls}"><td>${esc(name)}</td>${EV.map(e => `<td>${c[e] || 0}</td>`).join('')}<td>${pct(c.finish || 0, c.visit || 0)}</td></tr>`;
+  const head = `<tr><th>Source</th><th>Visited</th><th>Started</th><th>Finished</th><th>Shared</th><th>Returning</th><th>Finish %</th></tr>`;
+  const sorted = Object.entries(src).sort((a, b) => (b[1].visit || 0) - (a[1].visit || 0));
+  document.getElementById('bySource').innerHTML = head + (sorted.length ? sorted.map(([s, c]) => row(s, c)).join('') + row('All sources', total, 'total') : '<tr><td colspan="7">No visits yet.</td></tr>');
+  const dayRows = Object.entries(days).map(([d, day]) => {
+    const t = {};
+    for (const c of Object.values(day)) for (const e of EV) t[e] = (t[e] || 0) + (c[e] || 0);
+    const top = Object.entries(day).sort((a, b) => (b[1].visit || 0) - (a[1].visit || 0))[0];
+    return `<tr><td>${d}</td>${EV.map(e => `<td>${t[e] || 0}</td>`).join('')}<td>${top ? esc(top[0]) : '–'}</td></tr>`;
+  }).join('');
+  document.getElementById('byDay').innerHTML = `<tr><th>Day (UTC)</th><th>Visited</th><th>Started</th><th>Finished</th><th>Shared</th><th>Returning</th><th>Top source</th></tr>` + dayRows;
+}
+load();
+</script>
+</body>
+</html>

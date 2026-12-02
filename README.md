@@ -35,6 +35,14 @@ After the last headline, the results page shows a histogram and smooth curve of 
 2. Optional: add a `SCORE_SALT` environment variable with any random string, used when hashing IPs.
 3. Redeploy.
 
+## Where players come from (growth stats)
+
+Every link we post gets a tag, like `https://headline-guesser.vercel.app/?ref=reddit-trivia`. Shared results use `?r=share`. `utm_source` works too.
+
+- The page remembers a player's first tag as their source (first-touch), then removes the tag from the address bar. Untagged visitors are credited to the referring site (e.g. `reddit`), else `direct`.
+- `api/track.js` counts, per source per UTC day, unique devices that **visit**, **start**, **finish** and **share**, plus **return** (a visit from a device first seen on an earlier day). Same Upstash Redis as the score curve; nothing personal is stored.
+- See the numbers at **`/stats.html`** (not linked from the game, `noindex`). To make them private, add a `STATS_KEY` environment variable and open `/stats.html?key=<STATS_KEY>`.
+
 ## Run locally
 
 ```bash
