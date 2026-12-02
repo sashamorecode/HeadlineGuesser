@@ -40,4 +40,4 @@ The output is deterministic. Changing the filter or the seed changes every daily
 
 ## Deploy
 
-Pushing to `main` deploys `site/` to GitHub Pages through `.github/workflows/pages.yml`. In the repository settings, set **Pages → Source** to **GitHub Actions** once.
+The site is hosted on [Render](https://render.com) as a static site, defined in `render.yaml`: no build step, and Render serves the `site/` folder. Every push to `main` redeploys.
