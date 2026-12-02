@@ -109,7 +109,8 @@ class Fetcher:
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 429 or e.code >= 500:
-                    backoff = 15 * (2 ** attempt)
+                    ra = e.headers.get("Retry-After") if e.headers else None
+                    backoff = int(ra) if ra and ra.isdigit() else 15 * (2 ** attempt)
                     log(f"  HTTP {e.code}, retrying in {backoff}s")
                     time.sleep(backoff)
                     continue
@@ -331,7 +332,7 @@ def fetch_wikinews(fetcher: Fetcher, rng: random.Random, start: int, end: int,
             cat = f"Category:{calendar.month_name[day.month]} {day.day}, {day.year}"
             params = {"action": "query", "list": "categorymembers", "cmtitle": cat,
                       "cmnamespace": 0, "cmlimit": 100, "format": "json"}
-            data = fetcher.get(WIKINEWS_API + "?" + urllib.parse.urlencode(params), min_gap=0.5)
+            data = fetcher.get(WIKINEWS_API + "?" + urllib.parse.urlencode(params), min_gap=2.0)
             members = ((data or {}).get("query") or {}).get("categorymembers") or []
             picked = []
             for m in members:
@@ -383,7 +384,8 @@ def build_vocab(records: list[dict]) -> set[str]:
 
 
 def fetch_american_stories(rng: random.Random, years: list[int], per_year: int,
-                           vocab: set[str], max_bytes: int, report: list[str]) -> list[dict]:
+                           vocab: set[str], max_bytes: int, report: list[str],
+                           report_path: str = "") -> list[dict]:
     """American Stories (public domain), 1774-1963: articles OCR'd from the
     Library of Congress's Chronicling America scans, with headlines split out.
     Each year is one large tar.gz on Hugging Face; we stream only the first
@@ -454,7 +456,9 @@ def fetch_american_stories(rng: random.Random, years: list[int], per_year: int,
                     picked.append(cands[d].pop(rng.randrange(len(cands[d]))))
         line = f"amstories {year}: {pages} pages, {len(days)} days, picked {len(picked)}"
         log(line)
-        report.append(line + (" e.g. " + picked[0]["headline"] if picked else ""))
+        report.append(line + (" | " + " | ".join(p["headline"] for p in picked[:3]) if picked else ""))
+        if report_path:
+            Path(report_path).write_text("\n".join(report) + "\n")
         out.extend(picked)
     return out
 
@@ -682,8 +686,10 @@ def main(argv=None) -> int:
     ap.add_argument("--huffpost-file", default="News_Category_Dataset_v3.json")
     ap.add_argument("--huffpost-per-year", type=int, default=700)
     ap.add_argument("--wikinews-from", type=int, default=2004)
-    ap.add_argument("--wikinews-days-per-year", type=int, default=40)
-    ap.add_argument("--wikinews-per-day", type=int, default=5)
+    ap.add_argument("--wikinews-to", type=int, default=2011,
+                    help="Wikinews thins out after ~2011, and HuffPost covers 2012-2022")
+    ap.add_argument("--wikinews-days-per-year", type=int, default=30)
+    ap.add_argument("--wikinews-per-day", type=int, default=8)
     ap.add_argument("--amstories-from", type=int, default=1840)
     ap.add_argument("--amstories-to", type=int, default=1963)
     ap.add_argument("--amstories-per-year", type=int, default=30)
@@ -725,14 +731,14 @@ def main(argv=None) -> int:
             log(f"Converted v1 file: {len(v1_records)} headlines, kept {len(previous['daily'])} published days")
 
     report: list[str] = []
-    if "wikinews" in sources:
-        records += fetch_wikinews(fetcher, random.Random(args.seed + 4), args.wikinews_from, args.to,
-                                  args.wikinews_days_per_year, args.wikinews_per_day, today)
     if "amstories" in sources:
         vocab = build_vocab(records)
         years = list(range(args.amstories_from, args.amstories_to + 1))
         records += fetch_american_stories(random.Random(args.seed + 5), years, args.amstories_per_year,
-                                          vocab, args.amstories_mb * 1024 * 1024, report)
+                                          vocab, args.amstories_mb * 1024 * 1024, report, args.report)
+    if "wikinews" in sources:
+        records += fetch_wikinews(fetcher, random.Random(args.seed + 4), args.wikinews_from, args.wikinews_to,
+                                  args.wikinews_days_per_year, args.wikinews_per_day, today)
 
     if not records:
         log("No headlines collected; not writing output.")
