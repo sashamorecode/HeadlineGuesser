@@ -130,5 +130,38 @@ def funk(L):
         t+=4*b;k+=1
     return reverb(buf,0.15)
 L=float(sys.argv[1]) if len(sys.argv)>1 else 40
-for name,fn in [('ragtime',ragtime),('lofi',lofi),('suspense',suspense),('chiptune',chip),('funk',funk)]:
+if len(sys.argv)<=2:
+  for name,fn in [('ragtime',ragtime),('lofi',lofi),('suspense',suspense),('chiptune',chip),('funk',funk)]:
     finish(fn(L),f'/tmp/claude-0/vid/music/{name}.wav'); print(name)
+
+def trap(L):
+    bpm=140; b=60/bpm; buf=np.zeros(int(SR*L)); t=0; k=0
+    prog=[(57,'min'),(53,'maj'),(60,'maj'),(55,'maj')]
+    while t<L:
+        r,q=prog[k%4]
+        for n in chord(r,q): add(buf,t,lp_fast(osc(midi(n),int(SR*b*4),'saw'),1800)*env(int(SR*b*4),0.3,3,0.6,0.3,b*3.8),0.06)
+        m=int(SR*b*1.9); f=midi(r-24); tt=np.arange(m)/SR
+        add(buf,t,np.sin(2*np.pi*f*tt)*np.exp(-tt*1.2)*0.9); add(buf,t+2.5*b,np.sin(2*np.pi*f*tt[:m//2])*np.exp(-tt[:m//2]*2)*0.7)
+        add(buf,t+b,snare(0.5,190)); add(buf,t+3*b,snare(0.5,190))
+        for j in range(8):
+            add(buf,t+j*b/2,hat(0.25,90))
+            if j in (3,7): 
+                for r3 in range(3): add(buf,t+j*b/2+r3*b/6,hat(0.18,110))
+        t+=4*b;k+=1
+    return reverb(buf,0.15)
+def jazz(L):
+    bpm=120; b=60/bpm; buf=np.zeros(int(SR*L)); t=0;k=0
+    prog=[(62,'m7'),(67,'7'),(60,'maj7'),(60,'maj7')]
+    walk=[[50,53,57,60],[55,59,62,65],[48,52,55,57],[48,47,45,43]]
+    while t<L:
+        r,q=prog[k%4]
+        for j,n in enumerate(walk[k%4]): add(buf,t+j*b,lp_fast(osc(midi(n-12),int(SR*b),'tri'),700)*env(int(SR*b),0.005,0.4,0.3,0.05,b*0.9),0.6)
+        for off in (0.0, 1.66, 2.66):
+            for n in chord(r,q): add(buf,t+off*b,ep(midi(n),b*0.6),0.35)
+        for j in range(4):
+            add(buf,t+j*b,hat(0.2,40)); add(buf,t+j*b+b*0.66,hat(0.12,70))
+        t+=4*b;k+=1
+    return reverb(buf,0.25)
+if len(sys.argv)>2:
+    for name,fn in [('trap',trap),('jazz',jazz)]:
+        finish(fn(L),f'/tmp/claude-0/vid/music/{name}.wav'); print(name)
