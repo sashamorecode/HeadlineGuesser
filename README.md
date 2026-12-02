@@ -40,4 +40,7 @@ The output is deterministic. Changing the filter or the seed changes every daily
 
 ## Deploy
 
-The site is hosted on [Render](https://render.com) as a static site, defined in `render.yaml`: no build step, and Render serves the `site/` folder. Every push to `main` redeploys.
+The site is static: no build step, just serve the `site/` folder. Both hosts are configured:
+
+- **Vercel** (`vercel.json`): publishes `site/`. Every push to `main` deploys, and pull requests get preview links.
+- **Render** (`render.yaml`): a Blueprint for a static site that publishes `site/`.
