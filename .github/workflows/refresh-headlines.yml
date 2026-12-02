@@ -1,7 +1,7 @@
 name: Refresh headlines
 
 # Rebuilds site/data/headlines.json from keyless sources (Wikinews,
-# American Stories, Wikipedia year pages, GDELT). Takes about 40 minutes.
+# American Stories, Wikipedia year pages). Takes about 35 minutes.
 # Existing headlines are always kept; new ones are added to the pool.
 # Puzzles already published are never changed; new days are appended.
 on:
@@ -45,7 +45,7 @@ jobs:
         # Add ",guardian,nyt" to --sources (and the two secrets) to include them.
         run: >
           python3 pipeline/fetch_headlines.py --out site/data/headlines.json --report pipeline/last-build.txt
-          ${{ github.event_name == 'push' && '--sources wikipedia,gdelt' || '' }}
+          ${{ github.event_name == 'push' && '--sources wikipedia' || '' }}
       - name: Commit if changed
         if: always()
         run: |

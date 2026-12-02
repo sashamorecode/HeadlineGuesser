@@ -923,8 +923,8 @@ def main(argv=None) -> int:
     ap.add_argument("--days-ahead", type=int, default=120,
                     help="schedule daily puzzles this many days past today")
     ap.add_argument("--cache", default=".cache/api", help="raw API response cache (keyless); '' disables")
-    ap.add_argument("--sources", default="huffpost,wikinews,amstories,wikipedia,gdelt",
-                    help="also: guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
+    ap.add_argument("--sources", default="huffpost,wikinews,amstories,wikipedia",
+                    help="also: gdelt (often rate-limited), guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--guardian-from", type=int, default=1999)
     ap.add_argument("--guardian-days-per-year", type=int, default=12)
@@ -948,7 +948,7 @@ def main(argv=None) -> int:
     ap.add_argument("--wikipedia-from", type=int, default=1964)
     ap.add_argument("--wikipedia-gap-to", type=int, default=2003)
     ap.add_argument("--wikipedia-recent-from", type=int, default=2023)
-    ap.add_argument("--wikipedia-per-year", type=int, default=60)
+    ap.add_argument("--wikipedia-per-year", type=int, default=80)
     ap.add_argument("--gdelt-from", type=int, default=2023)
     ap.add_argument("--gdelt-days-per-year", type=int, default=30)
     ap.add_argument("--gdelt-per-day", type=int, default=5)
