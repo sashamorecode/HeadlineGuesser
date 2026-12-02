@@ -125,6 +125,21 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 .clips a:hover{text-decoration:underline}
 .clips .sq{font-size:18px;line-height:1.4}
 .clip-meta{font-family:var(--type);font-size:13px;color:var(--muted);margin-top:2px}
+/* everyone's scores: histogram of today's edition with a smooth curve and the player's marker */
+.crowd{display:flex;flex-direction:column;gap:4px}
+.crowd-head{font-family:var(--display);font-weight:700;font-size:clamp(18px,2.8dvh,22px);line-height:1.2}
+.crowd-head b{color:var(--red);font-weight:900}
+.crowd-head.muted{color:var(--muted);font-family:var(--type);font-size:14px;font-weight:400}
+.crowd-chart{width:100%;height:auto;max-height:22dvh;display:block;overflow:visible}
+.crowd-chart .cb{fill:var(--hair)}
+.crowd-chart .cb.me{fill:var(--red);opacity:.35}
+.crowd-chart .ck-area{fill:var(--ink);opacity:.06}
+.crowd-chart .ck-line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.crowd-chart .ck-base{stroke:var(--rule);stroke-width:1}
+.crowd-chart .ck-you{stroke:var(--red);stroke-width:2;stroke-dasharray:4 3}
+.crowd-chart .ck-youlabel{fill:var(--red);font-family:var(--type);font-size:12px}
+.crowd-chart .ck-ticks text{fill:var(--muted);font-family:var(--type);font-size:11px}
+.crowd-foot{font-family:var(--type);font-size:12px;color:var(--muted);text-align:right}
 .share{font-family:var(--type);white-space:pre;background:var(--sheet);border:1px dashed var(--ink);padding:12px;font-size:15px;overflow-x:auto}
 
 /* press card dialog */
