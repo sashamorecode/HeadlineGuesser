@@ -613,7 +613,7 @@ def event_to_headline(text: str) -> str:
         text = re.sub(r"\s*\([^()]*\)", "", text)  # drop parentheticals
     text = re.split(r";\s|(?<=[a-z]{3})\.\s(?=[A-Z])", text)[0].strip(" .")
     if len(text) > 140:
-        cut = text[:140].rsplit(", ", 1)[0]
+        cut = text[:140].rsplit(", ", 1)[0] if ", " in text[:140] else ""
         text = cut if len(cut) >= 40 else ""
     # Anything left unbalanced means the cut landed mid-quote or mid-aside.
     if text.count("(") != text.count(")") or text.count('"') % 2 or text.count("“") != text.count("”"):

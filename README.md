@@ -54,11 +54,12 @@ Then open http://localhost:8000.
 
 ## Rebuild the data
 
-`site/data/headlines.json` holds about 12,600 headlines from 1840 to 2022, all from sources that need no API key:
+`site/data/headlines.json` holds about 15,800 headlines from 1840 to 2026, all from sources that need no API key:
 
 | Source | Years | Licence |
 |---|---|---|
 | [American Stories](https://huggingface.co/datasets/dell-research-harvard/AmericanStories) (Library of Congress newspaper scans) | 1840 to 1963 | Public domain |
+| [Wikipedia](https://en.wikipedia.org/wiki/1975) year articles (dated events) | 1964 to 2003, 2023 to now | CC BY-SA 4.0 |
 | [Wikinews](https://en.wikinews.org) | 2004 to 2011 | CC BY 2.5 |
 | HuffPost (Kaggle News Category Dataset) | 2012 to 2022 | Dataset licence |
 
@@ -69,7 +70,7 @@ python3 pipeline/fetch_headlines.py          # writes site/data/headlines.json
 python3 -m unittest discover -s tests        # offline tests
 ```
 
-Each run keeps every puzzle already published and appends new days. Each day mixes five eras (pre-1900, 1900 to 1945, 1946 to 1999, 2000 to 2014, 2015 on) from five different years. Dates and links are hidden in each item's `x` field until the player has guessed. Guardian and NYT fetchers are included but off by default because they need keys.
+Each run keeps every existing headline and every puzzle up to tomorrow, adds new headlines, and reschedules later days. Each day mixes five eras (pre-1900, 1900 to 1945, 1946 to 1999, 2000 to 2014, 2015 on) from five different years. Dates and links are hidden in each item's `x` field until the player has guessed. GDELT (often rate-limits GitHub's runners) and Guardian/NYT (need keys) fetchers are included but off by default.
 
 ## Deploy
 

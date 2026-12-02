@@ -8,9 +8,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 4 1 * *" # 04:00 UTC on the 1st of each month
-  push:
-    branches: [claude/project-thread-eltb16]
-    paths: [pipeline/**]
 
 permissions:
   contents: write
@@ -43,9 +40,7 @@ jobs:
           GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
           NYT_API_KEY: ${{ secrets.NYT_API_KEY }}
         # Add ",guardian,nyt" to --sources (and the two secrets) to include them.
-        run: >
-          python3 pipeline/fetch_headlines.py --out site/data/headlines.json --report pipeline/last-build.txt
-          ${{ github.event_name == 'push' && '--sources wikipedia' || '' }}
+        run: python3 pipeline/fetch_headlines.py --out site/data/headlines.json --report pipeline/last-build.txt
       - name: Commit if changed
         if: always()
         run: |
