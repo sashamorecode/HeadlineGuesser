@@ -159,6 +159,41 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(fh.plausible_ocr_headline("Grcat Fiie Swccps Thc Citv", vocab))
         self.assertFalse(fh.plausible_ocr_headline("Wanted: The Great City", vocab))
 
+    def test_wikipedia_year_page(self):
+        wt = """== Events ==
+=== January ===
+* [[January 1]] – [[Watergate scandal]]: [[John N. Mitchell]], [[H. R. Haldeman]] and others are found guilty of the [[Watergate]] cover-up.<ref>cite</ref>
+* January 5 – The [[Tasman Bridge]] in [[Hobart]] collapses after a ship hits it; 12 die.
+* [[January 15]]
+** [[Portugal]] signs an agreement granting independence to [[Angola]] {{cite|x}}
+** Tiny
+=== April ===
+* April 30 – [[Fall of Saigon]]: The [[Vietnam War]] ends as North Vietnamese troops capture the city of Saigon.
+== Births ==
+* January 2 – Someone is born
+"""
+        ev = fh.parse_year_page(wt, 1975)
+        self.assertEqual([d for d, _ in ev], ["1975-01-01", "1975-01-05", "1975-01-15", "1975-01-15", "1975-04-30"])
+        heads = [fh.event_to_headline(t) for _, t in ev]
+        self.assertEqual(heads[0], "John N. Mitchell, H. R. Haldeman and others are found guilty of the Watergate cover-up")
+        self.assertEqual(heads[1], "The Tasman Bridge in Hobart collapses after a ship hits it")
+        self.assertEqual(heads[2], "Portugal signs an agreement granting independence to Angola")
+        self.assertTrue(heads[4].startswith("The Vietnam War ends"))
+        f = FakeFetcher({"parse": {"wikitext": wt}})
+        recs = fh.fetch_wikipedia_years(f, random.Random(1), [1975], 10, TODAY, [])
+        self.assertEqual(len(recs), 4)  # "Tiny" is too short
+
+    def test_refresh_keeps_pool_and_reschedules_future(self):
+        recs = [{"headline": f"Headline number {n} about things", "date": f"{1900 + n % 40}-05-0{1 + n % 9}",
+                 "url": f"u{n}", "image": "", "credit": "c", "source": "nyt", "section": ""} for n in range(200)]
+        first = fh.build_output(recs, random.Random(1), TODAY, days_ahead=20)
+        new = [dict(r, url="w" + r["url"], headline=r["headline"] + " later", date="2024-0" + r["date"][6:]) for r in recs[:50]]
+        second = fh.build_output(new, random.Random(2), TODAY, previous=first, days_ahead=20)
+        self.assertEqual(second["count"], first["count"] + 50)
+        for d in ("2026-11-30", "2026-12-01"):
+            self.assertEqual(second["daily"][d], first["daily"][d])
+        self.assertNotEqual(second["daily"]["2026-12-15"], first["daily"]["2026-12-15"])
+
 
 if __name__ == "__main__":
     unittest.main()
