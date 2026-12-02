@@ -152,6 +152,37 @@ function showStats(highlight) {
 document.addEventListener('click', e => { if (e.target.id === 'statsBtn') showStats(); });
 document.getElementById('stats').addEventListener('click', e => { if (e.target.id === 'stats') e.target.close(); });
 
+// ---------- where players come from (api/track.js) ----------
+// Links we post carry a tag (?ref=reddit-trivia, ?r=share, or utm_source). A player's first tag is kept as
+// their source, so later visits and shares still credit the link that found them. Untagged arrivals fall
+// back to the referring site, else "direct". The tag is then removed from the address bar.
+const SOURCE = (() => {
+  const clean = v => String(v || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+  let tag = '';
+  try {
+    const q = new URLSearchParams(location.search);
+    tag = clean(q.get('ref') || q.get('r') || q.get('utm_source'));
+    if (tag || q.has('utm_medium') || q.has('utm_campaign')) {
+      ['ref', 'r', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => q.delete(k));
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    }
+  } catch (e) { /* old browser: no tag */ }
+  const known = store('src');
+  if (known) return known;
+  let ref = '';
+  try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch (e) { /* ignore */ }
+  if (ref === location.hostname) ref = '';
+  const src = tag || clean(ref.replace(/^(old|new|m|l|lm|out)\./, '').replace(/\.(com|org|net|co)$/, '')) || 'direct';
+  store('src', src);
+  return src;
+})();
+function track(ev) {
+  try {
+    fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ev, src: SOURCE, device: deviceId() }) }).catch(() => {});
+  } catch (e) { /* tracking never breaks the game */ }
+}
+
 // ---------- everyone's scores (api/scores.js) ----------
 // One anonymous submission per device per edition; the server answers with today's distribution.
 function deviceId() {
@@ -312,7 +343,7 @@ function play() {
   // Ask the current story. The start time is saved, so a reload does not reset the clock.
   const k = st.guesses.length, i = ids[k];
   const fresh = !st.startedAt;
-  if (fresh) { st.startedAt = Date.now(); save(); }
+  if (fresh) { st.startedAt = Date.now(); save(); if (k === 0) track('start'); }
   app.innerHTML = `<article class="desk">
     ${header(k)}
     <h1 class="story">${esc(headline(i))}</h1>
@@ -363,7 +394,7 @@ function play() {
     btn.focus({ preventScroll: true });
     btn.onclick = () => {
       st.pending = false;
-      if (last) { st.done = true; save(); recordResult(n, total()); }
+      if (last) { st.done = true; save(); recordResult(n, total()); track('finish'); }
       else save();
       play();
     };
@@ -372,7 +403,7 @@ function play() {
   async function results() {
     const score = total();
     const answers = await Promise.all(ids.map(reveal));
-    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}`;
+    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g.off)).join('')}\n${SITE_URL}?r=share`;
     let text = shareText(null);
     app.innerHTML = `<article class="desk">
       <div class="final-score"><b>${score}</b><span>/ 1000</span></div>
@@ -397,6 +428,7 @@ function play() {
     document.getElementById('statsBtn2').onclick = () => showStats(bucketOf(score));
     document.getElementById('shareBtn').onclick = async e => {
       const btn = e.currentTarget;
+      track('share');
       try {
         if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text });
         else { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
@@ -582,6 +614,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 Frog.start();
+track('visit');
 fetch('data/headlines.json')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => {
