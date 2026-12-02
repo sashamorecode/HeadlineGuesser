@@ -1,0 +1,54 @@
+name: Refresh headlines
+
+# Rebuilds site/data/headlines.json. Keyless sources (Wikinews, American
+# Stories) always run; Guardian and NYT join once the repository secrets
+# GUARDIAN_API_KEY and NYT_API_KEY exist (Settings > Secrets and variables > Actions).
+# Puzzles already published are never changed; new days are appended.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 1 * *" # 04:00 UTC on the 1st of each month
+  push:
+    branches: [claude/project-thread-eltb16]
+    paths: [pipeline/**, .github/workflows/refresh-headlines.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-headlines-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Raw API responses are cached (without the keys) so reruns cost few calls.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/api
+          key: api-cache-${{ github.run_id }}
+          restore-keys: api-cache-
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests
+      - name: Build headlines
+        env:
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
+          NYT_API_KEY: ${{ secrets.NYT_API_KEY }}
+        run: python3 pipeline/fetch_headlines.py --out site/data/headlines.json --report pipeline/last-build.txt
+      - name: Commit if changed
+        if: always()
+        run: |
+          git add site/data/headlines.json pipeline/last-build.txt 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No changes"; exit 0
+          fi
+          git config user.name "headliner-bot"
+          git config user.email "headliner-bot@users.noreply.github.com"
+          git commit -m "Refresh headlines data"
+          git push
