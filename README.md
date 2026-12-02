@@ -41,6 +41,7 @@ Every link we post gets a tag, like `https://headline-guesser.vercel.app/?ref=re
 
 - The page remembers a player's first tag as their source (first-touch), then removes the tag from the address bar. Untagged visitors are credited to the referring site (e.g. `reddit`), else `direct`.
 - `api/track.js` counts, per source per UTC day, unique devices that **visit**, **start**, **finish** and **share**, plus **return** (a visit from a device first seen on an earlier day). Same Upstash Redis as the score curve; nothing personal is stored.
+- A GitHub Action (`.github/workflows/growth-stats.yml`) saves a daily snapshot to the `growth-stats` branch (`latest.json` and `daily/<date>.json`), so trends can be compared over weeks. If you set `STATS_KEY`, add the same value as a repository secret.
 - See the numbers at **`/stats.html`** (not linked from the game, `noindex`). To make them private, add a `STATS_KEY` environment variable and open `/stats.html?key=<STATS_KEY>`.
 
 ## Run locally

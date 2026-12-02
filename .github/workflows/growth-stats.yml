@@ -1,0 +1,29 @@
+# Saves a daily snapshot of /api/track (players per link tag) to the growth-stats branch,
+# so the numbers can be reviewed and compared over weeks without opening the site.
+name: Growth stats snapshot
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch stats
+        env:
+          SITE: ${{ vars.SITE_URL || 'https://headline-guesser.vercel.app' }}
+          STATS_KEY: ${{ secrets.STATS_KEY }}
+        run: |
+          curl -fsS "$SITE/api/track?days=90${STATS_KEY:+&key=$STATS_KEY}" -o /tmp/stats.json
+          python3 -m json.tool /tmp/stats.json > /dev/null
+      - name: Commit to growth-stats branch
+        run: |
+          git init -q snap && cd snap
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin growth-stats; then git checkout -q FETCH_HEAD -b growth-stats; else git checkout -q --orphan growth-stats; fi
+          mkdir -p daily && cp /tmp/stats.json latest.json && cp /tmp/stats.json "daily/$(date -u +%F).json"
+          git add -A
+          git -c user.name=growth-bot -c user.email=actions@users.noreply.github.com commit -qm "Stats $(date -u +%F)" || exit 0
+          git push -q origin growth-stats
