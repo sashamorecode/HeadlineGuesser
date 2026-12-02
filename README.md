@@ -40,9 +40,11 @@ After the last headline, the results page shows a histogram and smooth curve of 
 Every link we post gets a tag, like `https://headline-guesser.vercel.app/?ref=reddit-trivia`. Shared results use `?r=share`. `utm_source` works too.
 
 - The page remembers a player's first tag as their source (first-touch), then removes the tag from the address bar. Untagged visitors are credited to the referring site (e.g. `reddit`), else `direct`.
-- `api/track.js` counts, per source per UTC day, unique devices that **visit**, **start**, **finish** and **share**, plus **return** (a visit from a device first seen on an earlier day). Same Upstash Redis as the score curve; nothing personal is stored.
+- `api/track.js` records anonymous events (visit, start, each of the 5 guesses, finish, share, article opened, stats opened), deduped per device. Same Redis as the score curve; each event costs two Redis commands.
+- What you get: unique players (daily, 7-day, 30-day), new vs returning, D1/D3/D7/D14/D30 retention per channel, drop-off at each question, per-headline accuracy, typical miss and time to answer, timeouts, average score, streak lengths, device / OS / browser (including TikTok's in-app browser) / country / language, local hour of play, and new players per share.
+- Privacy: device ids are random and made in the browser; no cookies, no third-party trackers. IPs are only used as a salted daily hash to cap spam. Country comes from Vercel's geo header and the user agent is cut down to coarse buckets before anything is stored. Bots and headless browsers are not counted.
 - A GitHub Action (`.github/workflows/growth-stats.yml`) saves a daily snapshot to the `growth-stats` branch (`latest.json` and `daily/<date>.json`), so trends can be compared over weeks. If you set `STATS_KEY`, add the same value as a repository secret.
-- See the numbers at **`/stats.html`** (not linked from the game, `noindex`). To make them private, add a `STATS_KEY` environment variable and open `/stats.html?key=<STATS_KEY>`.
+- See the numbers at **`/stats.html`** (not linked from the game, `noindex`). Pick a range and a channel (tags are grouped by the part before the first dash, so `tiktok-v3` counts as tiktok). To make it private, add a `STATS_KEY` environment variable and open `/stats.html?key=<STATS_KEY>`.
 
 ## Run locally
 

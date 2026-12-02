@@ -4,72 +4,370 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Headliner · Where players come from</title>
+<title>Headliner Stats</title>
 <style>
-  :root { --paper: #f2ede1; --ink: #1d1b16; --muted: #6b655a; --rule: #cfc6b3; --good: #2f6b3a; }
+  :root {
+    --paper: #f2ede1; --card: #fbf8f1; --ink: #1d1b16; --muted: #6b655a; --rule: #d8cfbd;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --good: #2f6b3a; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #1b1a17; --card: #24221e; --ink: #efe9dc; --muted: #a39c8e; --rule: #3a372f;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --good: #6fbf7c; --bad: #f08a80; }
+  }
+  :root[data-theme="dark"] { --paper: #1b1a17; --card: #24221e; --ink: #efe9dc; --muted: #a39c8e; --rule: #3a372f;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --good: #6fbf7c; --bad: #f08a80; }
+  * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 Georgia, 'Times New Roman', serif; }
-  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 60px; }
   h1 { font-size: 28px; margin: 0 0 4px; }
-  p.sub { color: var(--muted); margin: 0 0 16px; }
-  .ctl { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  button { font: inherit; padding: 6px 12px; border: 1px solid var(--ink); background: transparent; cursor: pointer; }
+  h2 { font-size: 19px; margin: 32px 0 4px; }
+  p.sub, .note { color: var(--muted); margin: 0 0 12px; font-size: 13px; }
+  .ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0 16px; position: sticky; top: 0; background: var(--paper); padding: 8px 0; z-index: 2; }
+  button, select { font: inherit; padding: 6px 12px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
   button.on { background: var(--ink); color: var(--paper); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--rule); padding: 10px 12px; }
+  .tile b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tile small { display: block; color: var(--muted); font-size: 12px; }
+  .card { background: var(--card); border: 1px solid var(--rule); padding: 12px; margin-top: 8px; }
   .wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 560px; }
-  th, td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  td.hl { white-space: normal; text-align: left; min-width: 260px; max-width: 420px; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: normal; }
   tr.total td { font-weight: bold; border-top: 2px solid var(--ink); }
-  h2 { font-size: 18px; margin: 28px 0 8px; }
-  .note { color: var(--muted); font-size: 13px; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart text { fill: var(--muted); font-size: 11px; font-family: Georgia, serif; }
+  svg.chart .grid { stroke: var(--rule); stroke-width: 1; }
+  svg.chart .hit { fill: transparent; }
+  svg.chart .hit:hover { fill: var(--ink); fill-opacity: .06; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .bars h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 6px; font-weight: normal; }
+  .bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; margin-bottom: 5px; }
+  .bar .track { grid-column: 1 / -1; height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--s1); border-radius: 3px; }
+  .bar span:nth-child(2) { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .meter { display: inline-block; width: 70px; height: 6px; background: var(--rule); border-radius: 3px; vertical-align: middle; margin-left: 6px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--s1); }
+  .muted { color: var(--muted); }
+  .good { color: var(--good); } .bad { color: var(--bad); }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); padding: 6px 9px; font-size: 12px; line-height: 1.35; display: none; z-index: 10; max-width: 240px; }
+  details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Where players come from</h1>
-  <p class="sub">Counts are unique devices per day, grouped by the link that first brought them.</p>
-  <div class="ctl" id="ctl"></div>
-  <div class="wrap"><table id="bySource"></table></div>
-  <h2>By day</h2>
-  <div class="wrap"><table id="byDay"></table></div>
-  <p class="note">Finish % = finished ÷ visited. Returning = visits from devices first seen on an earlier day. Tag links with <code>?ref=name</code>.</p>
+  <h1>Headliner stats</h1>
+  <p class="sub">Anonymous counts only: random device ids, no cookies, no IPs, no third-party trackers. Days are UTC.</p>
+  <div class="ctl"><span id="ranges"></span><label>Channel <select id="chan"></select></label></div>
+  <div id="err"></div>
+
+  <section class="tiles" id="kpis"></section>
+
+  <h2>Players per day</h2>
+  <p class="note">Unique devices that opened the page, split into first-timers and people coming back.</p>
+  <div class="card"><div class="legend"><span><i style="background:var(--s1)"></i>New</span><span><i style="background:var(--s2)"></i>Returning</span></div><div id="trend"></div></div>
+
+  <h2>Finished per day</h2>
+  <p class="note">Devices that scored all five headlines.</p>
+  <div class="card"><div id="trendFin"></div></div>
+
+  <h2>Channels</h2>
+  <p class="note">Each player counts toward the first link that brought them. Tags are grouped by the part before the first dash, so <code>tiktok-v3</code> counts as tiktok. Retention uses players who first came in this range.</p>
+  <div class="card wrap"><table id="channels"></table>
+    <details><summary>Every tag</summary><div class="wrap"><table id="tags"></table></div></details></div>
+
+  <h2>Retention</h2>
+  <p class="note">Of the players first seen on a day, the share who came back exactly N days later. Blank means that day hasn't come yet.</p>
+  <div class="card wrap"><table id="cohorts"></table></div>
+
+  <h2>Where players drop off</h2>
+  <p class="note">Per edition: how many answered each headline, as a share of those who started.</p>
+  <div class="card wrap"><table id="funnel"></table></div>
+
+  <h2>Headlines: hardest and easiest</h2>
+  <p class="note">Every headline played in this range. Error is the typical miss (median bucket). Sort by clicking a column.</p>
+  <div class="card wrap"><table id="headlines"></table></div>
+
+  <h2>Audience</h2>
+  <p class="note">From visits in this range (all channels). Browser includes in-app browsers, so TikTok's own browser shows up as tiktok-app even when the link tag is lost.</p>
+  <div class="grid2" id="dims"></div>
+
+  <h2>When people play</h2>
+  <p class="note">Visits by the player's local hour.</p>
+  <div class="card"><div id="hours"></div></div>
+
+  <h2>Streaks and sharing</h2>
+  <div class="grid2" id="loyal"></div>
 </main>
+<div id="tip"></div>
 <script>
 'use strict';
-const EV = ['visit', 'start', 'finish', 'share', 'return'];
 const key = new URLSearchParams(location.search).get('key') || '';
-let range = 7;
-const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+let range = 14, chan = 'all', S = null, HEADLINES = null;
+const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+const num = n => (n || 0).toLocaleString();
+const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
+const ALIAS = { tt: 'tiktok', ig: 'instagram', insta: 'instagram', fb: 'facebook', t: 'twitter', x: 'twitter', yt: 'youtube', rd: 'reddit' };
+const channelOf = src => { const p = String(src).split(/[-_.]/)[0]; return ALIAS[p] || p || 'direct'; };
+const inChan = src => chan === 'all' || channelOf(src) === chan;
+const EV = ['visit', 'new', 'return', 'start', 'finish', 'share', 'link', 'stats', 'score'];
 
-function controls() {
-  document.getElementById('ctl').innerHTML = [7, 14, 30, 90].map(d =>
-    `<button class="${d === range ? 'on' : ''}" data-d="${d}">${d} days</button>`).join('');
+// ---------- tooltip ----------
+const tip = $('tip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest?.('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.innerHTML = t.dataset.tip;
+  tip.style.display = 'block';
+  const x = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 12);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+});
+
+// ---------- charts ----------
+// Stacked daily bars. series: [{ name, color, values: [] }] aligned with labels (oldest first).
+function barChart(labels, series, { h = 180, fmt = l => l.slice(5), tipFmt = l => l } = {}) {
+  const W = 900, top = 10, base = h - 22, left = 34;
+  const totals = labels.map((_, k) => sum(series, s => s.values[k]));
+  const max = Math.max(1, ...totals);
+  const step = niceStep(max), ymax = Math.ceil(max / step) * step;
+  const bw = (W - left) / labels.length, gap = Math.min(6, bw * 0.25);
+  const Y = v => base - (v / ymax) * (base - top);
+  let out = '';
+  for (let v = 0; v <= ymax; v += step) out += `<line class="grid" x1="${left}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${left - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  const every = Math.ceil(labels.length / 10);
+  labels.forEach((l, k) => {
+    const x = left + k * bw + gap / 2, w = bw - gap;
+    let acc = 0;
+    series.forEach((s, j) => {
+      const v = s.values[k] || 0;
+      if (!v) return;
+      const y0 = Y(acc), y1 = Y(acc + v);
+      // 2px surface gap between stacked segments, rounded top on the last one
+      out += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(1, y0 - y1 - (acc ? 2 : 0))}" rx="${j === series.length - 1 || acc + v === totals[k] ? 3 : 0}" fill="var(${s.color})"/>`;
+      acc += v;
+    });
+    if (k % every === 0) out += `<text x="${x + w / 2}" y="${h - 6}" text-anchor="middle">${fmt(l)}</text>`;
+    const tipText = `<b>${tipFmt(l)}</b><br>` + series.map(s => `${s.name}: ${num(s.values[k])}`).join('<br>') + (series.length > 1 ? `<br>Total: ${num(totals[k])}` : '');
+    out += `<rect class="hit" x="${left + k * bw}" y="${top}" width="${bw}" height="${base - top}" data-tip="${esc(tipText)}"/>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${h}" role="img">${out}</svg>`;
 }
-document.getElementById('ctl').onclick = e => { if (e.target.dataset.d) { range = +e.target.dataset.d; load(); } };
+function niceStep(max) {
+  const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  return Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p);
+}
+function barList(title, obj, { top = 8, labels = {} } = {}) {
+  const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
+  const total = sum(rows, r => r[1]);
+  const shown = rows.slice(0, top);
+  const rest = sum(rows.slice(top), r => r[1]);
+  if (rest) shown.push(['other', rest]);
+  const max = Math.max(1, ...shown.map(r => r[1]));
+  return `<div class="card bars"><h3>${esc(title)}</h3>${shown.length ? shown.map(([k, v]) =>
+    `<div class="bar"><span>${esc(labels[k] || k)}</span><span>${num(v)} · ${pct(v, total)}</span><div class="track"><div class="fill" style="width:${100 * v / max}%"></div></div></div>`).join('') : '<span class="muted">No data yet.</span>'}</div>`;
+}
+
+// ---------- decode a headline's date (mirrors revealV2 in app.js) ----------
+async function revealYear(item) {
+  try {
+    const raw = Uint8Array.from(atob(item.x), c => c.charCodeAt(0)), out = new Uint8Array(raw.length);
+    for (let block = 0; block * 32 < raw.length; block++) {
+      const ks = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`headliner-v1:${item.id}:${block}`)));
+      for (let k = 0; k < 32 && block * 32 + k < raw.length; k++) out[block * 32 + k] = raw[block * 32 + k] ^ ks[k];
+    }
+    return JSON.parse(new TextDecoder().decode(out)).d;
+  } catch (e) { return ''; }
+}
+async function loadHeadlines() {
+  if (HEADLINES) return HEADLINES;
+  try {
+    const d = await (await fetch('data/headlines.json')).json();
+    HEADLINES = new Map((d.items || []).map(it => [String(it.id), it]));
+  } catch (e) { HEADLINES = new Map(); }
+  return HEADLINES;
+}
+
+// ---------- page ----------
+function controls() {
+  $('ranges').innerHTML = [7, 14, 30, 90].map(d => `<button class="${d === range ? 'on' : ''}" data-d="${d}">${d} days</button>`).join(' ');
+  const chans = new Set();
+  for (const day of Object.values(S?.days || {})) for (const s of Object.keys(day)) chans.add(channelOf(s));
+  for (const c of ['tiktok', 'reddit', 'itch', 'dles', 'share']) chans.add(c);
+  $('chan').innerHTML = ['all', ...[...chans].sort()].map(c => `<option value="${c}" ${c === chan ? 'selected' : ''}>${c === 'all' ? 'All channels' : c}</option>`).join('');
+}
+$('ranges').onclick = e => { if (e.target.dataset.d) { range = +e.target.dataset.d; load(); } };
+$('chan').onchange = e => { chan = e.target.value; render(); };
 
 async function load() {
   controls();
   const r = await fetch(`/api/track?days=${range}${key ? '&key=' + encodeURIComponent(key) : ''}`);
-  if (!r.ok) { document.getElementById('bySource').innerHTML = `<tr><td>Could not load stats (${r.status}).</td></tr>`; return; }
-  const { days } = await r.json();
-  const src = {}, total = {};
-  for (const day of Object.values(days)) for (const [s, c] of Object.entries(day)) {
-    src[s] = src[s] || {};
-    for (const e of EV) { src[s][e] = (src[s][e] || 0) + (c[e] || 0); total[e] = (total[e] || 0) + (c[e] || 0); }
-  }
-  const row = (name, c, cls = '') => `<tr class="${cls}"><td>${esc(name)}</td>${EV.map(e => `<td>${c[e] || 0}</td>`).join('')}<td>${pct(c.finish || 0, c.visit || 0)}</td></tr>`;
-  const head = `<tr><th>Source</th><th>Visited</th><th>Started</th><th>Finished</th><th>Shared</th><th>Returning</th><th>Finish %</th></tr>`;
-  const sorted = Object.entries(src).sort((a, b) => (b[1].visit || 0) - (a[1].visit || 0));
-  document.getElementById('bySource').innerHTML = head + (sorted.length ? sorted.map(([s, c]) => row(s, c)).join('') + row('All sources', total, 'total') : '<tr><td colspan="7">No visits yet.</td></tr>');
-  const dayRows = Object.entries(days).map(([d, day]) => {
-    const t = {};
-    for (const c of Object.values(day)) for (const e of EV) t[e] = (t[e] || 0) + (c[e] || 0);
-    const top = Object.entries(day).sort((a, b) => (b[1].visit || 0) - (a[1].visit || 0))[0];
-    return `<tr><td>${d}</td>${EV.map(e => `<td>${t[e] || 0}</td>`).join('')}<td>${top ? esc(top[0]) : '–'}</td></tr>`;
-  }).join('');
-  document.getElementById('byDay').innerHTML = `<tr><th>Day (UTC)</th><th>Visited</th><th>Started</th><th>Finished</th><th>Shared</th><th>Returning</th><th>Top source</th></tr>` + dayRows;
+  if (!r.ok) { $('err').innerHTML = `<p class="bad">Could not load stats (${r.status}).${r.status === 403 ? ' Add ?key=… to the address.' : ''}</p>`; return; }
+  S = await r.json();
+  $('err').innerHTML = '';
+  controls();
+  render();
 }
+
+// Totals per source over the range, optionally filtered to the chosen channel.
+function bySource() {
+  const out = {};
+  for (const day of Object.values(S.days)) for (const [s, c] of Object.entries(day)) {
+    const o = out[s] = out[s] || {};
+    for (const e of EV) o[e] = (o[e] || 0) + (c[e] || 0);
+  }
+  return out;
+}
+const addInto = (a, b) => { for (const e of EV) a[e] = (a[e] || 0) + (b[e] || 0); return a; };
+
+// Retention: cohort sizes and returns on day N, summed over cohorts old enough to have reached day N.
+function retention(filter, N) {
+  const today = Object.keys(S.days)[0];
+  let size = 0, back = 0;
+  for (const [d, srcs] of Object.entries(S.cohorts || {})) {
+    const age = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+    if (age < N || !(d in S.days)) continue;
+    for (const [s, c] of Object.entries(srcs)) if (filter(s)) { size += c.d0 || 0; back += c['d' + N] || 0; }
+  }
+  return { size, back, rate: size ? back / size : null };
+}
+const rateCell = r => r.rate === null ? '<span class="muted">–</span>' : `${Math.round(100 * r.rate)}%<span class="muted"> of ${num(r.size)}</span>`;
+
+function render() {
+  const dates = Object.keys(S.days).reverse(); // oldest first
+  const src = bySource();
+  const T = Object.entries(src).filter(([s]) => inChan(s)).reduce((t, [, c]) => addInto(t, c), {});
+  const today = dates[dates.length - 1];
+  const d1 = retention(inChan, 1), d7 = retention(inChan, 7);
+  const tile = (v, l, sub = '') => `<div class="tile"><span>${l}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const all = chan === 'all';
+  $('kpis').innerHTML = [
+    all ? tile(num(S.uniques.range), 'Unique players', `in ${range} days`) : tile(num(T.visit), 'Player-days', `${chan}, ${range} days`),
+    all ? tile(num(S.dau[today]), 'Today', 'unique players') : tile(num(sum(Object.entries(S.days[today] || {}).filter(([s]) => inChan(s)), ([, c]) => c.visit)), 'Today', 'visits'),
+    all ? tile(num(S.uniques.last7), 'Last 7 days', 'unique players') : '',
+    all && range >= 30 ? tile(num(S.uniques.last30), 'Last 30 days', 'unique players') : '',
+    tile(num(T.new), 'New players'),
+    tile(pct(T.start, T.visit), 'Start rate', 'started ÷ visits'),
+    tile(pct(T.finish, T.start), 'Finish rate', 'finished ÷ started'),
+    tile(pct(T.share, T.finish), 'Share rate', 'shared ÷ finished'),
+    tile(T.finish ? Math.round(T.score / T.finish) : '–', 'Avg score', 'out of 1000'),
+    tile(d1.rate === null ? '–' : Math.round(100 * d1.rate) + '%', 'D1 retention', d1.size ? `${num(d1.back)} of ${num(d1.size)} came back` : 'needs a day of data'),
+    tile(d7.rate === null ? '–' : Math.round(100 * d7.rate) + '%', 'D7 retention', d7.size ? `${num(d7.back)} of ${num(d7.size)}` : 'needs a week of data'),
+  ].join('');
+
+  const perDay = (f) => dates.map(d => sum(Object.entries(S.days[d] || {}).filter(([s]) => inChan(s)), ([, c]) => f(c)));
+  // Devices seen before the new/return split existed count as returning.
+  $('trend').innerHTML = barChart(dates, [
+    { name: 'New', color: '--s1', values: perDay(c => c.new) },
+    { name: 'Returning', color: '--s2', values: perDay(c => (c.visit || 0) - (c.new || 0)) },
+  ]);
+  $('trendFin').innerHTML = barChart(dates, [{ name: 'Finished', color: '--s3', values: perDay(c => c.finish) }], { h: 140 });
+
+  // Channels
+  const ch = {};
+  for (const [s, c] of Object.entries(src)) addInto(ch[channelOf(s)] = ch[channelOf(s)] || {}, c);
+  const head = `<tr><th>Channel</th><th>Visits</th><th>New</th><th>Returning</th><th>Start %</th><th>Finish %</th><th>Shares</th><th>Avg score</th><th>D1</th><th>D7</th></tr>`;
+  const row = (name, c, filter, cls = '') => `<tr class="${cls}"><td>${esc(name)}</td><td>${num(c.visit)}</td><td>${num(c.new)}</td><td>${num(c.return)}</td>
+    <td>${pct(c.start, c.visit)}</td><td>${pct(c.finish, c.start)}</td><td>${num(c.share)}</td><td>${c.finish ? Math.round(c.score / c.finish) : '–'}</td>
+    <td>${rateCell(retention(filter, 1))}</td><td>${rateCell(retention(filter, 7))}</td></tr>`;
+  const sortRows = o => Object.entries(o).sort((a, b) => (b[1].visit || 0) - (a[1].visit || 0));
+  const total = Object.values(src).reduce(addInto, {});
+  $('channels').innerHTML = head + (Object.keys(ch).length
+    ? sortRows(ch).map(([c, v]) => row(c, v, s => channelOf(s) === c)).join('') + row('All channels', total, () => true, 'total')
+    : '<tr><td colspan="10">No visits yet.</td></tr>');
+  $('tags').innerHTML = head.replace('Channel', 'Tag') + sortRows(src).map(([s, v]) => row(s, v, x => x === s)).join('');
+
+  // Cohorts
+  const NS = [1, 2, 3, 7, 14, 30];
+  const cohortRows = Object.entries(S.cohorts || {}).filter(([d]) => d in S.days).sort((a, b) => b[0].localeCompare(a[0])).map(([d, srcs]) => {
+    const c = {};
+    for (const [s, v] of Object.entries(srcs)) if (inChan(s)) for (const [k, n] of Object.entries(v)) c[k] = (c[k] || 0) + n;
+    if (!c.d0) return '';
+    const age = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+    return `<tr><td>${d}</td><td>${num(c.d0)}</td>${NS.map(N => age < N ? '<td></td>' : `<td data-tip="${num(c['d' + N])} of ${num(c.d0)}">${pct(c['d' + N] || 0, c.d0)}</td>`).join('')}</tr>`;
+  }).join('');
+  $('cohorts').innerHTML = `<tr><th>First seen</th><th>Players</th>${NS.map(N => `<th>D${N}</th>`).join('')}</tr>` + (cohortRows || '<tr><td colspan="8">No new players in this range yet.</td></tr>');
+
+  // Funnel per edition
+  const eds = Object.entries(S.editions || {}).sort((a, b) => b[0] - a[0]);
+  $('funnel').innerHTML = `<tr><th>Edition</th><th>Started</th>${[1, 2, 3, 4, 5].map(k => `<th>Q${k}</th>`).join('')}<th>Finished</th><th>Shared</th><th>Avg score</th></tr>` +
+    (eds.length ? eds.map(([n, e]) => `<tr><td>No. ${n}</td><td>${num(e.start)}</td>${e.q.map(q => `<td data-tip="${num(q.n)} answered">${pct(q.n || 0, e.start)}</td>`).join('')}
+      <td>${num(e.finish)} <span class="muted">${pct(e.finish, e.start)}</span></td><td>${num(e.share)}</td><td>${e.finish ? Math.round(e.finishPts / e.finish) : '–'}</td></tr>`).join('')
+      : '<tr><td colspan="10">No games recorded yet (per-question tracking starts with this update).</td></tr>');
+
+  renderHeadlines(eds);
+
+  // Audience
+  const dims = {};
+  for (const day of Object.values(S.dims)) for (const [g, o] of Object.entries(day)) for (const [k, v] of Object.entries(o)) (dims[g] = dims[g] || {})[k] = (dims[g][k] || 0) + v;
+  let names = {};
+  try { const dn = new Intl.DisplayNames(undefined, { type: 'region' }); names = Object.fromEntries(Object.keys(dims.cc || {}).map(c => [c, c === '??' ? 'Unknown' : dn.of(c)])); } catch (e) { /* ignore */ }
+  let langs = {};
+  try { const dl = new Intl.DisplayNames(undefined, { type: 'language' }); langs = Object.fromEntries(Object.keys(dims.lang || {}).map(c => [c, c === '??' ? 'Unknown' : dl.of(c)])); } catch (e) { /* ignore */ }
+  $('dims').innerHTML = barList('Device', dims.dev) + barList('Country', dims.cc, { labels: names }) + barList('Browser / app', dims.br)
+    + barList('Operating system', dims.os) + barList('Language', dims.lang, { labels: langs });
+  const hrs = Array.from({ length: 24 }, (_, h) => (dims.hr || {})[h] || 0);
+  $('hours').innerHTML = barChart(Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0')), [{ name: 'Visits', color: '--s1', values: hrs }], { h: 140, fmt: l => l, tipFmt: l => l + ':00' });
+
+  // Streaks + sharing
+  const st = {};
+  const SB = [['1', 1, 1], ['2', 2, 2], ['3', 3, 3], ['4–6', 4, 6], ['7–13', 7, 13], ['14–29', 14, 29], ['30+', 30, 1e9]];
+  for (const day of Object.values(S.streaks || {})) for (const [k, v] of Object.entries(day)) {
+    const b = SB.find(([, lo, hi]) => +k >= lo && +k <= hi);
+    if (b) st[b[0]] = (st[b[0]] || 0) + v;
+  }
+  const shareNew = sum(Object.entries(src).filter(([s]) => s === 'share'), ([, c]) => c.new);
+  $('loyal').innerHTML = `<div class="card bars"><h3>Streak at finish</h3>${SB.map(([l]) => {
+      const v = st[l] || 0, max = Math.max(1, ...Object.values(st));
+      return `<div class="bar"><span>${l} day${l === '1' ? '' : 's'}</span><span>${num(v)}</span><div class="track"><div class="fill" style="width:${100 * v / max}%"></div></div></div>`;
+    }).join('')}</div>
+    <div class="card bars"><h3>Sharing</h3>
+      <div class="bar"><span>Shares</span><span>${num(total.share)}</span></div>
+      <div class="bar"><span>New players from shared links</span><span>${num(shareNew)}</span></div>
+      <div class="bar"><span>New players per share</span><span>${total.share ? (shareNew / total.share).toFixed(2) : '–'}</span></div>
+      <div class="bar"><span>Share sheet vs copied</span><span>${num(dims.how?.native)} / ${num(dims.how?.copy)}</span></div>
+      <div class="bar"><span>Opened an article</span><span>${num(total.link)} <span class="muted">${pct(total.link, total.finish)} of finishers</span></span></div>
+      <div class="bar"><span>Opened their Stats</span><span>${num(total.stats)}</span></div>
+    </div>`;
+}
+
+let hlSort = { k: 'ed', dir: -1 };
+async function renderHeadlines(eds) {
+  const H = await loadHeadlines();
+  const BL = ['≤1 week', '≤1 month', '≤1 year', '≤3 years', '≤10 years', '10+ years'];
+  const rows = [];
+  for (const [n, e] of eds) e.q.forEach((q, k) => {
+    if (!q.n) return;
+    let acc = 0, median = '';
+    for (let b = 0; b < BL.length; b++) { acc += q['b' + b] || 0; if (!median && acc >= q.n / 2) median = BL[b]; }
+    const item = H.get(String(q.id));
+    rows.push({ ed: +n, k: k + 1, item, text: item?.headline || q.id || '?', n: q.n, pts: q.pts / q.n, medianIdx: BL.indexOf(median), median,
+      year: (q.b0 || 0) + (q.b1 || 0) + (q.b2 || 0), secs: (q.ms || 0) / q.n / 1000, to: (q.to || 0) / q.n });
+  });
+  await Promise.all(rows.map(async r => { r.date = r.item ? await revealYear(r.item) : ''; }));
+  const cols = [['ed', 'Ed.'], ['k', '#'], ['text', 'Headline'], ['date', 'Ran'], ['n', 'Players'], ['pts', 'Avg pts'], ['medianIdx', 'Typical miss'], ['year', 'Within a year'], ['secs', 'Avg time'], ['to', 'Timed out']];
+  rows.sort((a, b) => {
+    const x = a[hlSort.k], y = b[hlSort.k];
+    return (typeof x === 'string' ? String(x).localeCompare(y) : x - y) * hlSort.dir || (b.ed - a.ed) || (a.k - b.k);
+  });
+  $('headlines').innerHTML = `<tr>${cols.map(([k, l]) => `<th data-sort="${k}" style="cursor:pointer">${l}${hlSort.k === k ? (hlSort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>` +
+    (rows.length ? rows.map(r => `<tr><td>${r.ed}</td><td>${r.k}</td><td class="hl">${esc(r.text)}</td><td>${esc(r.date ? r.date.slice(0, 4) : '')}</td><td>${num(r.n)}</td>
+      <td>${Math.round(r.pts)}<span class="meter"><i style="width:${r.pts / 2}%"></i></span></td><td>${r.median}</td><td>${pct(r.year, r.n)}</td><td>${r.secs.toFixed(1)}s</td><td>${pct(r.to * r.n, r.n)}</td></tr>`).join('')
+    : '<tr><td colspan="10">No answers recorded yet.</td></tr>');
+}
+$('headlines').onclick = e => {
+  const k = e.target.closest('th')?.dataset.sort;
+  if (!k) return;
+  hlSort = { k, dir: hlSort.k === k ? -hlSort.dir : (k === 'text' || k === 'date' ? 1 : -1) };
+  renderHeadlines(Object.entries(S.editions || {}).sort((a, b) => b[0] - a[0]));
+};
+
 load();
 </script>
 </body>

@@ -73,6 +73,7 @@ function loadData(raw) {
     return {
       size: items.length,
       headline: i => items[i].headline,
+      id: i => String(items[i].id),
       reveal: i => revealV2(items[i]),
       dailyFor: n => {
         const ids = raw.daily?.[dateKey(n)]?.map(id => byId.get(String(id)));
@@ -86,6 +87,7 @@ function loadData(raw) {
   return {
     size: raw.h.length,
     headline: i => raw.h[i][0],
+    id: i => String(i),
     reveal: async i => { if (!cache.has(i)) cache.set(i, revealV1(...raw.h[i])); return cache.get(i); },
     dailyFor: n => raw.daily[((n - 1) % raw.daily.length + raw.daily.length) % raw.daily.length],
     range: null,
@@ -155,7 +157,10 @@ function showStats(highlight) {
   dlg.querySelector('#closeStats').onclick = () => dlg.close();
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 }
-document.addEventListener('click', e => { if (e.target.id === 'statsBtn') showStats(); });
+document.addEventListener('click', e => {
+  if (e.target.id === 'statsBtn') { showStats(); track('stats'); }
+  if (e.target.closest?.('#app a[target="_blank"]')) track('link');
+});
 document.getElementById('stats').addEventListener('click', e => { if (e.target.id === 'stats') e.target.close(); });
 
 // ---------- where players come from (api/track.js) ----------
@@ -182,10 +187,11 @@ const SOURCE = (() => {
   store('src', src);
   return src;
 })();
-function track(ev) {
+// extra carries anonymous game details (edition, question, days off, time taken); see api/track.js.
+function track(ev, extra = {}) {
   try {
     fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ev, src: SOURCE, device: deviceId() }) }).catch(() => {});
+      body: JSON.stringify({ ev, src: SOURCE, device: deviceId(), ...extra }) }).catch(() => {});
   } catch (e) { /* tracking never breaks the game */ }
 }
 
@@ -349,7 +355,7 @@ function play() {
   // Ask the current story. The start time is saved, so a reload does not reset the clock.
   const k = st.guesses.length, i = ids[k];
   const fresh = !st.startedAt;
-  if (fresh) { st.startedAt = Date.now(); save(); if (k === 0) track('start'); }
+  if (fresh) { st.startedAt = Date.now(); save(); if (k === 0) track('start', { n }); }
   app.innerHTML = `<article class="desk">
     ${header(k)}
     <h1 class="story">${esc(headline(i))}</h1>
@@ -362,8 +368,10 @@ function play() {
     submitted = true;
     stopTimer();
     const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
+    const ms = Math.round(Math.min(SECONDS * 1000, Date.now() - st.startedAt));
     const off = daysOff(g, (await reveal(i)).date);
     st.guesses.push({ g, off, pts: points(off, n), timedOut });
+    track('guess', { n, k, id: D.id(i), off, pts: points(off, n), ms, to: timedOut });
     st.startedAt = null;
     st.pending = true;
     save();
@@ -400,7 +408,7 @@ function play() {
     btn.focus({ preventScroll: true });
     btn.onclick = () => {
       st.pending = false;
-      if (last) { st.done = true; save(); recordResult(n, total()); track('finish'); }
+      if (last) { st.done = true; save(); recordResult(n, total()); track('finish', { n, score: total(), streak: (store('stats2') || {}).streak || 1 }); }
       else save();
       play();
     };
@@ -431,12 +439,13 @@ function play() {
       text = shareText(beat);
       document.getElementById('shareText').textContent = text;
     }).catch(() => { const box = document.getElementById('crowd'); if (box) box.hidden = true; });
-    document.getElementById('statsBtn2').onclick = () => showStats(bucketOf(score));
+    document.getElementById('statsBtn2').onclick = () => { showStats(bucketOf(score)); track('stats'); };
     document.getElementById('shareBtn').onclick = async e => {
       const btn = e.currentTarget;
-      track('share');
+      const native = Boolean(navigator.share && matchMedia('(pointer:coarse)').matches);
+      track('share', { n, how: native ? 'native' : 'copy' });
       try {
-        if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ text });
+        if (native) await navigator.share({ text });
         else { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
       } catch (err) {
         document.getElementById('shareText').hidden = false;
@@ -620,7 +629,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 Frog.start();
-track('visit');
+track('visit', { hr: new Date().getHours() });
 fetch('data/headlines.json')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => {
