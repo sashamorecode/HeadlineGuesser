@@ -14,6 +14,7 @@
 // devices are random ids, IPs are only used as a salted hash to cap spam.
 
 const crypto = require('crypto');
+const { redis, configured } = require('./_redis');
 
 const EVENTS = new Set(['visit', 'start', 'finish', 'share']);
 const DAY_TTL = 2 * 86400;     // per-device dedupe keys
@@ -21,21 +22,8 @@ const FIRST_TTL = 400 * 86400; // remembers a device's first day, for "return" c
 const IP_CAP = 300;            // events per IP per day
 const MAX_DAYS = 90;
 
-const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SALT = process.env.SCORE_SALT || 'headliner';
 const STATS_KEY = process.env.STATS_KEY || '';
-
-async function redis(commands) {
-  const r = await fetch(REDIS_URL.replace(/\/$/, '') + '/pipeline', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands),
-  });
-  if (!r.ok) throw new Error('redis ' + r.status);
-  const out = await r.json();
-  return out.map(x => { if (x.error) throw new Error(x.error); return x.result; });
-}
 
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
 const cleanSrc = s => String(s || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40) || 'direct';
@@ -52,7 +40,7 @@ function parseBody(req) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!REDIS_URL || !REDIS_TOKEN) return res.status(503).json({ error: 'Storage is not set up' });
+  if (!configured) return res.status(503).json({ error: 'Storage is not set up' });
 
   try {
     if (req.method === 'GET') {

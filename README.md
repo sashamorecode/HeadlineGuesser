@@ -31,7 +31,7 @@ After the last headline, the results page shows a histogram and smooth curve of 
 
 ### One-time setup on Vercel
 
-1. In the Vercel project, open **Storage**, choose **Create Database**, pick **Upstash for Redis** (free plan), and connect it to this project. Leave the environment variable prefix blank. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project's environment variables. (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work if you create the database on upstash.com yourself.)
+1. In the Vercel project, open **Storage**, choose **Create Database**, pick **Upstash for Redis** (free plan), and connect it to this project. Leave the environment variable prefix blank. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project's environment variables. (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work if you create the database on upstash.com yourself. Vercel's plain **Redis** database works too: it adds `REDIS_URL`, which `api/_redis.js` talks to over TCP without any npm package.)
 2. Optional: add a `SCORE_SALT` environment variable with any random string, used when hashing IPs.
 3. Redeploy.
 

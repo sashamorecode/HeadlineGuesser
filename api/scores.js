@@ -10,26 +10,14 @@
 // (stored only as a salted hash) may submit at most IP_CAP scores per edition.
 
 const crypto = require('crypto');
+const { redis, configured } = require('./_redis');
 
 const LAUNCH = Date.UTC(2026, 10, 30); // edition No. 1, same as site/app.js
 const MAX_SCORE = 1000;
 const IP_CAP = 25;            // generous, so a household or office on one IP still counts
 const TTL = 3 * 86400;        // dedupe keys only need to outlive the edition
 
-const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const SALT = process.env.SCORE_SALT || 'headliner';
-
-async function redis(commands) {
-  const r = await fetch(REDIS_URL.replace(/\/$/, '') + '/pipeline', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands),
-  });
-  if (!r.ok) throw new Error('redis ' + r.status);
-  const out = await r.json();
-  return out.map(x => { if (x.error) throw new Error(x.error); return x.result; });
-}
 
 // The edition number in UTC. Players in other time zones can be a day either side.
 const todayEdition = () => Math.floor((Date.now() - LAUNCH) / 864e5) + 1;
@@ -58,7 +46,7 @@ function parseBody(req) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!REDIS_URL || !REDIS_TOKEN) return res.status(503).json({ error: 'Score storage is not set up' });
+  if (!configured) return res.status(503).json({ error: 'Score storage is not set up' });
 
   try {
     if (req.method === 'GET') {
