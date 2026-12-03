@@ -54,6 +54,8 @@ a{color:inherit}
 .columns p::first-letter{font-family:var(--display);font-weight:900;font-size:2.4em;float:left;line-height:.85;padding:4px 4px 0 0;color:var(--red)}
 @media (max-width:560px){.columns{grid-template-columns:1fr;gap:12px}.columns section{padding:0!important;border:0!important}.columns section+section{border-top:1px solid var(--hair)!important;padding-top:12px!important}}
 .scoreline{font-family:var(--type);border:1px dashed var(--rule);padding:10px 12px}
+.challenge{font-family:var(--type);margin:0;padding:8px 12px;border-left:3px solid var(--red);background:rgba(0,0,0,.03)}
+.challenge b{color:var(--red)}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--type);font-size:18px;letter-spacing:.04em;text-transform:uppercase;
