@@ -171,6 +171,23 @@ document.addEventListener('click', e => {
 });
 document.getElementById('stats').addEventListener('click', e => { if (e.target.id === 'stats') e.target.close(); });
 
+// ---------- friend challenges ----------
+// A shared result links back with ?c=<edition>-<score>. The friend who opens it sees the score to beat on the
+// front page and how they did against it on the results page. Kept per edition, so an old link just plays today.
+const CHALLENGE = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const m = /^(\d{1,5})-(\d{1,4})$/.exec(q.get('c') || '');
+    if (q.has('c')) {
+      q.delete('c');
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    }
+    if (m && +m[2] <= 1000) store('challenge', { n: +m[1], score: +m[2] });
+  } catch (e) { /* no challenge */ }
+  return store('challenge');
+})();
+const challengeFor = n => (CHALLENGE && CHALLENGE.n === n ? CHALLENGE.score : null);
+
 // ---------- where players come from (api/track.js) ----------
 // Links we post carry a tag (?ref=reddit-trivia, ?r=share, or utm_source). A player's first tag is kept as
 // their source, so later visits and shares still credit the link that found them. Untagged arrivals fall
@@ -285,6 +302,7 @@ function home() {
   app.innerHTML = `<article class="front">
     <h1 class="banner">When did it run?</h1>
     <p class="deck">5 headlines · 30 seconds each</p>
+    ${challengeFor(n) != null && !st?.done ? `<p class="challenge">A friend scored <b>${challengeFor(n)}</b> on today's edition. Can you beat it?</p>` : ''}
     ${st?.done ? `<div class="scoreline"><b>${score}</b> / 1000 &nbsp;${st.guesses.map(g => square(g)).join('')}</div>` : ''}
     <a class="btn big-btn" href="#play">${cta}</a>
   </article>`;
@@ -426,10 +444,13 @@ function play() {
   async function results() {
     const score = total();
     const answers = await Promise.all(ids.map(reveal));
-    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g)).join('')}\n${SITE_URL}?r=share`;
+    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g)).join('')}\nCan you beat me? ${SITE_URL}?r=share&c=${n}-${score}`;
+    const rival = challengeFor(n);
+    const vs = rival == null ? '' : `<p class="challenge">${score > rival ? `You beat your friend's <b>${rival}</b>!` : score === rival ? `Dead heat with your friend's <b>${rival}</b>.` : `Your friend's <b>${rival}</b> holds. Send yours back?`}</p>`;
     let text = shareText(null);
     app.innerHTML = `<article class="desk">
       <div class="final-score"><b>${score}</b><span>/ 1000</span></div>
+      ${vs}
       <section class="crowd" id="crowd" aria-live="polite"><div class="crowd-head muted">Checking the other desks…</div></section>
       <ol class="clips">${ids.map((i, k) => {
         const g = st.guesses[k], r = answers[k];
