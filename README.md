@@ -50,6 +50,8 @@ Every link we post gets a tag, like `https://headline-guesser.vercel.app/?ref=re
 
 Every player is randomly given one version of the game and keeps it, so versions can be compared on finish rate, score, sharing and, above all, whether people come back. The versions live in `site/js/experiments.js`:
 
+Live now: `classic` against `zoom`, half the new players each. The other three are built but switched off (`weight: 0`).
+
 | Version | What changes |
 | --- | --- |
 | `classic` | Today's game: 5 date guesses on the full 1840 to today timeline |

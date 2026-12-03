@@ -22,15 +22,17 @@
 //   before  did this run before or after the previous headline (whose date was just revealed)?
 // sort: true replaces the five rounds with one: put all five in order (SORT_SECONDS).
 
+// Live now: classic vs zoom, 50/50. stars, sort and mix are built but switched off (weight 0); give one a
+// weight to start testing it. Players already on a version keep it.
 const VARIANTS = {
   classic: { weight: 1, about: 'Today\'s game: 5 date guesses on the full timeline',
     rounds: ['date', 'date', 'date', 'date', 'date'] },
   zoom: { weight: 1, about: 'Narrow then wide: the slider shows 12, 25, 50, then 100 years around the answer, then everything',
     rounds: [{ t: 'date', win: 12 }, { t: 'date', win: 25 }, { t: 'date', win: 50 }, { t: 'date', win: 100 }, 'date'] },
-  stars: { weight: 1, about: 'Famous names first: headlines naming well-known people come first',
+  stars: { weight: 0, about: 'Famous names first: headlines naming well-known people come first',
     order: 'famous', rounds: ['date', 'date', 'date', 'date', 'date'] },
-  sort: { weight: 1, about: 'Sort: put all five headlines in order, one minute', mode: 'Sort', sort: true },
-  mix: { weight: 1, about: 'Mixed questions: decade pick, date, before/after, date, before/after', mode: 'Mix',
+  sort: { weight: 0, about: 'Sort: put all five headlines in order, one minute', mode: 'Sort', sort: true },
+  mix: { weight: 0, about: 'Mixed questions: decade pick, date, before/after, date, before/after', mode: 'Mix',
     rounds: ['decade', 'date', 'before', 'date', 'before'] },
 };
 const SORT_SECONDS = 60;
