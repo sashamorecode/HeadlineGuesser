@@ -195,5 +195,59 @@ class PipelineTests(unittest.TestCase):
         self.assertNotEqual(second["daily"]["2026-12-15"], first["daily"]["2026-12-15"])
 
 
+    def _graded_pool(self):
+        """60 years of headlines; every year has an easy, a medium, a hard and a junk one."""
+        recs, grades = [], {}
+        for n in range(60):
+            year = 1900 + 2 * n
+            for kind, (fame, clue, ok) in {"easy": (5, 4, 1), "medium": (3, 5, 1), "hard": (2, 2, 1),
+                                           "junk": (5, 5, 0)}.items():
+                rec = {"headline": f"Zeta{n}{kind}" + (" Kavanaugh" if n % 4 == 0 else ""), "date": f"{year}-03-04",
+                       "url": f"u{kind}{n}", "image": "", "credit": "c", "source": "nyt", "section": ""}
+                recs.append(rec)
+                grades[fh.item_id(rec)] = {"fame": fame, "clue": clue, "topic": ["war", "politics", "sports"][n % 3],
+                                           "ok": ok}
+        return recs, grades
+
+    def test_graded_schedule_prefers_easy(self):
+        recs, grades = self._graded_pool()
+        out = fh.build_output(recs, random.Random(1), TODAY, days_ahead=6, grades=grades)
+        by_id = {it["id"]: it for it in out["items"]}
+        self.assertFalse(any("junk" in it["headline"] for it in out["items"]))   # unplayable dropped
+        self.assertFalse(any("hard" in it["headline"] for it in out["items"]))   # ease 2 < MIN_EASE
+        self.assertEqual({it["lvl"] for it in out["items"]}, {1, 2})
+        for day, picks in out["daily"].items():
+            eases = [fh.ease_of(grades[i]) for i in picks]
+            self.assertEqual(sum(e >= fh.EASY for e in eases), 3, day)
+            self.assertEqual(eases[0], max(eases))                                # easiest first
+            years = sorted(int(fh.unseal(i, by_id[i]["x"])["d"][:4]) for i in picks)
+            self.assertTrue(all(b - a >= 3 for a, b in zip(years, years[1:])))
+            # No two headlines about the same story or person on a day.
+            self.assertLessEqual(sum("Kavanaugh" in by_id[i]["headline"] for i in picks), 1)
+
+    def test_graded_schedule_keeps_published_days(self):
+        recs, grades = self._graded_pool()
+        first = fh.build_output(recs, random.Random(1), TODAY, days_ahead=6)  # ungraded build
+        second = fh.build_output([], random.Random(2), TODAY, previous=first, days_ahead=6, grades=grades)
+        for d in ("2026-11-30", "2026-12-01"):
+            self.assertEqual(second["daily"][d], first["daily"][d])
+        ids = {it["id"] for it in second["items"]}
+        self.assertTrue(all(i in ids for d in ("2026-11-30", "2026-12-01") for i in first["daily"][d]))
+        self.assertLess(second["count"], first["count"])
+
+    def test_year_giveaway_and_curated(self):
+        self.assertTrue(fh.gives_year_away("Euro Crisis 2012: Greece saved", "2012-06-01"))
+        self.assertTrue(fh.gives_year_away("Inauguration: memories from 2009", "2010-01-20"))
+        self.assertFalse(fh.gives_year_away("Trader's deals from 2006 scrutinised", "2012-06-01"))
+        self.assertFalse(fh.playable({"fame": 5, "clue": 5, "ok": 1}, "Euro Crisis 2012", "2012-01-01"))
+        recs = fh.load_curated(fh.CURATED_FILE, TODAY)
+        self.assertGreater(len(recs), 150)
+        self.assertTrue(all(r["source"] == "editors" and r["url"].startswith("https://en.wikipedia.org/wiki/")
+                            for r in recs))
+        self.assertEqual(len({r["date"][:4] for r in recs if r["headline"].startswith("Titanic")}), 1)
+        self.assertEqual(fh.event_to_headline("15 – Nikita Khrushchev is deposed as leader of the Soviet Union"),
+                         "Nikita Khrushchev is deposed as leader of the Soviet Union")
+
+
 if __name__ == "__main__":
     unittest.main()
