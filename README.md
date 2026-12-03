@@ -1,6 +1,6 @@
 # The Daily Headliner
 
-A daily news game. Five real headlines, 30 seconds each: guess the day each one ran with a slider or a calendar. Each headline scores up to 200 points (1,000 a day). Points halve every few years off, and older headlines get more slack: a few years off matters less for an 1860 story than a 2020 one, but being decades off still scores low. Same puzzle for everyone, a new one every day at local midnight. Share your result as an emoji grid.
+A daily news game. Five real headlines, 30 seconds each: guess the day each one ran with a slider or a calendar. Each headline scores up to 200 points (1,000 a day). Points halve every few years off, and older headlines get more slack: a few years off matters less for an 1860 story than a 2020 one, but being decades off still scores low. Same five headlines for everyone, a new edition every day at local midnight (players may get a different version of the game: see Experiments). Share your result as an emoji grid.
 
 The page is styled as a newspaper front page, and Scoop, a pixel-art frog reporter, hops around the page and reacts to your guesses. Tap Scoop for tips.
 
@@ -45,6 +45,24 @@ Every link we post gets a tag, like `https://headline-guesser.vercel.app/?ref=re
 - Privacy: device ids are random and made in the browser; no cookies, no third-party trackers. IPs are only used as a salted daily hash to cap spam. Country comes from Vercel's geo header and the user agent is cut down to coarse buckets before anything is stored. Bots and headless browsers are not counted.
 - A GitHub Action (`.github/workflows/growth-stats.yml`) saves a daily snapshot to the `growth-stats` branch (`latest.json` and `daily/<date>.json`), so trends can be compared over weeks. If you set `STATS_KEY`, add the same value as a repository secret.
 - See the numbers at **`/stats.html`** (not linked from the game, `noindex`). Pick a range and a channel (tags are grouped by the part before the first dash, so `tiktok-v3` counts as tiktok). To make it private, add a `STATS_KEY` environment variable and open `/stats.html?key=<STATS_KEY>`.
+
+## Experiments (which version of the game works best)
+
+Every player is randomly given one version of the game and keeps it, so versions can be compared on finish rate, score, sharing and, above all, whether people come back. The versions live in `site/js/experiments.js`:
+
+| Version | What changes |
+| --- | --- |
+| `classic` | Today's game: 5 date guesses on the full 1840 to today timeline |
+| `zoom` | Narrow then wide: the slider shows only 12, then 25, 50 and 100 years around the answer, then everything |
+| `stars` | Headlines that name well-known people (Trump, Lincoln, Einstein…) come first |
+| `sort` | One round: put all five headlines in order, earliest first, in 60 seconds |
+| `mix` | Mixed questions: pick the decade, date guess, before or after the previous headline, date, before or after |
+
+- **Same headlines for everyone.** A daily game works because everyone talks about the same puzzle, so every version plays the same five stories; only the order and the kind of question change. Each version has its own score curve ("you beat N%" compares you with people who played the same version), and the share text names the mode (`Headliner No. 7 · Sort · 640/1000`).
+- **Fair challenges.** A share link carries the sender's version (`?c=7-640-sort`). A brand-new player who opens it plays that version, so the head-to-head is fair. These players did not get their version at random, so the stats page leaves them out of the comparison unless you tick the box.
+- **Change the experiment** by editing `VARIANTS`: `weight` sets how often new players get a version (0 stops handing it out), `retired: true` moves its players to a random live version. Never reuse a name for a new design: add `zoom2` rather than editing `zoom`. Round types are `date` (with an optional `win` in years), `decade` and `before`; `sort: true` makes a sort game. Try any version with `?v=zoom` (counted only in the raw log, as a test).
+- **What gets recorded** (`api/track.js`): per version and day, visits, new and returning players, starts, finishes, score (with spread, for error bars), shares, and per round the points, time, timeouts and controls used; D1 to D30 retention per version. A raw event log (`hl:log:<day>`, kept 60 days) holds every event with all its details: version, headline, round type, true date, guess, error, points, time to answer, time to first touch, slider drags, calendar and nudge use, whether the headline names someone famous, device, country and source.
+- **Read it** at the top of `/stats.html`: one row per version with 95% ranges, a verdict line that says when a difference is bigger than chance, points by round, and a CSV download of the raw log.
 
 ## Run locally
 

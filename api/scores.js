@@ -1,8 +1,10 @@
 'use strict';
 // Anonymous daily score distribution for The Daily Headliner.
 //
-//   POST /api/scores  { n, score, device }  records one score per device per edition, returns the distribution
-//   GET  /api/scores?n=7                    returns the distribution for edition 7
+//   POST /api/scores  { n, score, v, device }  records one score per device per edition, returns the distribution
+//   GET  /api/scores?n=7&v=sort                returns the distribution for edition 7
+// v is the player's version of the game (site/js/experiments.js). Each version gets its own curve, since a sort
+// game and a date game score differently: hl:dist:<n> for classic (and older clients), hl:dist:<n>:<v> otherwise.
 //
 // Storage is Upstash Redis over its REST API (free tier; add it in Vercel under Storage).
 // Per edition there is one hash, hl:dist:<n>, mapping each exact score (0 to 1000) to a player count.
@@ -22,6 +24,7 @@ const SALT = process.env.SCORE_SALT || 'headliner';
 // The edition number in UTC. Players in other time zones can be a day either side.
 const todayEdition = () => Math.floor((Date.now() - LAUNCH) / 864e5) + 1;
 const validEdition = n => Number.isInteger(n) && n >= 1 && Math.abs(n - todayEdition()) <= 1;
+const distKeyOf = (n, v) => (typeof v === 'string' && /^[a-z][a-z0-9]{0,15}$/.test(v) && v !== 'classic' ? `hl:dist:${n}:${v}` : `hl:dist:${n}`);
 
 // HGETALL comes back flat: [score, count, score, count, ...]. Send { counts: { score: count }, total }.
 function distribution(flat) {
@@ -52,19 +55,19 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') {
       const n = parseInt(req.query?.n, 10);
       if (!validEdition(n)) return res.status(400).json({ error: 'Unknown edition' });
-      const [flat] = await redis([['HGETALL', `hl:dist:${n}`]]);
+      const [flat] = await redis([['HGETALL', distKeyOf(n, req.query?.v)]]);
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
       return res.status(200).json({ n, ...distribution(flat) });
     }
 
     if (req.method === 'POST') {
-      const { n, score, device } = parseBody(req);
+      const { n, score, device, v } = parseBody(req);
       if (!validEdition(n)) return res.status(400).json({ error: 'Unknown edition' });
       if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) return res.status(400).json({ error: 'Bad score' });
       if (typeof device !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(device)) return res.status(400).json({ error: 'Bad device' });
 
       const ip = crypto.createHash('sha256').update(`${SALT}:${n}:${clientIp(req)}`).digest('hex').slice(0, 24);
-      const ipKey = `hl:ip:${n}:${ip}`, seenKey = `hl:seen:${n}:${device}`, distKey = `hl:dist:${n}`;
+      const ipKey = `hl:ip:${n}:${ip}`, seenKey = `hl:seen:${n}:${device}`, distKey = distKeyOf(n, v);
       const [ipCount, , fresh] = await redis([
         ['INCR', ipKey],
         ['EXPIRE', ipKey, TTL],

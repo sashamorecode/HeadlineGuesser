@@ -177,16 +177,22 @@ document.getElementById('stats').addEventListener('click', e => { if (e.target.i
 const CHALLENGE = (() => {
   try {
     const q = new URLSearchParams(location.search);
-    const m = /^(\d{1,5})-(\d{1,4})$/.exec(q.get('c') || '');
+    const m = /^(\d{1,5})-(\d{1,4})(?:-([a-z][a-z0-9]{0,15}))?$/.exec(q.get('c') || '');
     if (q.has('c')) {
       q.delete('c');
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     }
-    if (m && +m[2] <= 1000) store('challenge', { n: +m[1], score: +m[2] });
+    if (m && +m[2] <= 1000) store('challenge', { n: +m[1], score: +m[2], v: m[3] || 'classic' });
   } catch (e) { /* no challenge */ }
   return store('challenge');
 })();
 const challengeFor = n => (CHALLENGE && CHALLENGE.n === n ? CHALLENGE.score : null);
+
+// ---------- experiments (js/experiments.js) ----------
+// Each player keeps one randomly assigned version of the game. A brand-new player who arrives on a friend's
+// challenge link gets the friend's version instead, so their scores are comparable.
+const EXP = Experiment.assign(store, CHALLENGE?.v);
+const variantOf = st => Experiment.VARIANTS[st?.v] || Experiment.VARIANTS.classic;
 
 // ---------- where players come from (api/track.js) ----------
 // Links we post carry a tag (?ref=reddit-trivia, ?r=share, or utm_source). A player's first tag is kept as
@@ -216,7 +222,7 @@ const SOURCE = (() => {
 function track(ev, extra = {}) {
   try {
     fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ev, src: SOURCE, device: deviceId(), ...extra }) }).catch(() => {});
+      body: JSON.stringify({ ev, src: SOURCE, device: deviceId(), v: EXP.v, via: EXP.via, ...extra }) }).catch(() => {});
   } catch (e) { /* tracking never breaks the game */ }
 }
 
@@ -231,11 +237,12 @@ function deviceId() {
   return id;
 }
 
-async function fetchCrowd(n, score) {
+// Each version of the game has its own curve (a sort game and a date game score differently).
+async function fetchCrowd(n, score, v) {
   const sent = store('sent:' + n);
   const r = sent
-    ? await fetch(`/api/scores?n=${n}`)
-    : await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n, score, device: deviceId() }) });
+    ? await fetch(`/api/scores?n=${n}&v=${v}`)
+    : await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n, score, v, device: deviceId() }) });
   if (!r.ok) throw new Error(r.status);
   const d = await r.json();
   if (!sent) store('sent:' + n, true);
@@ -299,9 +306,14 @@ function home() {
   const st = store('dash:' + n);
   const score = st?.guesses?.reduce((t, g) => t + g.pts, 0) || 0;
   const cta = st?.done ? 'See results' : st?.guesses?.length ? 'Continue' : 'Start';
+  const v = st?.v || (st?.guesses?.length ? 'classic' : EXP.v);
+  const deck = v === 'sort' ? `Put 5 headlines in order · ${Experiment.SORT_SECONDS} seconds`
+    : v === 'mix' ? '5 headlines · 3 kinds of question · 30 seconds each'
+    : v === 'zoom' ? '5 headlines · 30 seconds each · the timeline widens as you go'
+    : '5 headlines · 30 seconds each';
   app.innerHTML = `<article class="front">
-    <h1 class="banner">When did it run?</h1>
-    <p class="deck">5 headlines · 30 seconds each</p>
+    <h1 class="banner">${v === 'sort' ? 'Which ran first?' : 'When did it run?'}</h1>
+    <p class="deck">${deck}</p>
     ${challengeFor(n) != null && !st?.done ? `<p class="challenge">A friend scored <b>${challengeFor(n)}</b> on today's edition. Can you beat it?</p>` : ''}
     ${st?.done ? `<div class="scoreline"><b>${score}</b> / 1000 &nbsp;${st.guesses.map(g => square(g)).join('')}</div>` : ''}
     <a class="btn big-btn" href="#play">${cta}</a>
@@ -309,7 +321,7 @@ function home() {
 }
 
 // ---------- date picker (slider + calendar, kept in sync) ----------
-let MIN_DATE = '2012-01-01', MAX_DATE = '2022-12-31', SPAN = 0, YEARS = [];
+let MIN_DATE = '2012-01-01', MAX_DATE = '2022-12-31', SPAN = 0, YEARS = [], FULL_RANGE = null;
 const dayOf = d => Math.round((Date.parse(d) - Date.parse(MIN_DATE)) / 864e5);
 const dateOf = n => new Date(Date.parse(MIN_DATE) + n * 864e5).toISOString().slice(0, 10);
 const clampDay = n => Math.max(0, Math.min(SPAN, n));
@@ -324,7 +336,7 @@ function setRange(range) {
   for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) if (`${y}-01-01` >= MIN_DATE) YEARS.push(y);
 }
 
-const y1short = y => (lastYear() - firstYear() < 30 ? "'" + String(y).slice(2) : y);
+const y1short = y => (lastYear() - firstYear() < 30 && firstYear() >= 2000 ? "'" + String(y).slice(2) : y);
 const pickerHTML = (label, extra = '') => `<form id="f" class="picker">
   <div class="dial">
     <button type="button" class="nudge" data-m="-1" aria-label="One month earlier">«</button>
@@ -340,8 +352,14 @@ const pickerHTML = (label, extra = '') => `<form id="f" class="picker">
   <div class="foot"><button type="submit" class="btn">${label}</button>${extra}</div>
 </form>`;
 
+// Returns live counts of how the player used the picker (for the experiment log).
 function wirePicker(start) {
   const slider = document.getElementById('slider'), cal = document.getElementById('d');
+  const t0 = Date.now(), use = { drags: 0, cal: 0, nudges: 0, first: null };
+  const touched = () => { if (use.first === null) use.first = Date.now() - t0; };
+  slider.addEventListener('pointerdown', () => { use.drags++; touched(); });
+  slider.addEventListener('keydown', () => touched());
+  cal.addEventListener('change', () => { use.cal++; touched(); });
   const set = (iso, from) => {
     const n = clampDay(dayOf(iso));
     iso = dateOf(n);
@@ -353,81 +371,165 @@ function wirePicker(start) {
   cal.addEventListener('input', () => { if (cal.value) set(cal.value, 'cal'); });
   cal.addEventListener('change', () => set(cal.value || dateOf(+slider.value)));
   document.querySelectorAll('.nudge').forEach(b => b.addEventListener('click', () => {
+    use.nudges++; touched();
     const d = utc(dateOf(+slider.value));
     if (b.dataset.m) d.setUTCMonth(d.getUTCMonth() + +b.dataset.m);
     if (b.dataset.d) d.setUTCDate(d.getUTCDate() + +b.dataset.d);
     set(d.toISOString().slice(0, 10));
   }));
   set(start);
+  return use;
 }
 
-// ---------- the daily edition: 5 timed date guesses ----------
+// ---------- the daily edition ----------
+// Five headlines, the same for everyone. The player's version of the game (js/experiments.js) decides the
+// order and the kind of question: a date on the slider (maybe narrowed to a window), a decade, before/after
+// the previous headline, or one round sorting all five.
 let tick = null;
 const stopTimer = () => { if (tick) cancelAnimationFrame(tick); tick = null; };
 
-function play() {
-  stopTimer();
-  const n = puzzleNumber();
-  const key = 'dash:' + n;
-  const ids = puzzleFor(n);
-  const st = store(key) || { guesses: [], startedAt: null, done: false, pending: false };
-  const save = () => store(key, st);
-  const total = () => st.guesses.reduce((t, g) => t + g.pts, 0);
-  const header = k => `<div class="storybar"><span class="kicker">${k + 1} / 5</span><span class="tally">${total()} pts</span></div>`;
-
-  if (st.done) return results();
-  if (st.pending) return revealStep();
-
-  // Ask the current story. The start time is saved, so a reload does not reset the clock.
-  const k = st.guesses.length, i = ids[k];
-  const fresh = !st.startedAt;
-  if (fresh) { st.startedAt = Date.now(); save(); if (k === 0) track('start', { n }); }
-  app.innerHTML = `<article class="desk">
-    ${header(k)}
-    <h1 class="story">${esc(headline(i))}</h1>
-    ${pickerHTML('File it', `<div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${SECONDS}</span></div>`)}
-  </article>`;
-  wirePicker(midDate());
-  let submitted = false, warned = false;
-  const submit = async timedOut => {
-    if (submitted) return;
-    submitted = true;
-    stopTimer();
-    const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
-    const ms = Math.round(Math.min(SECONDS * 1000, Date.now() - st.startedAt));
-    const actual = (await reveal(i)).date;
-    const off = daysOff(g, actual), pts = points(off, n, actual);
-    st.guesses.push({ g, off, pts, timedOut });
-    track('guess', { n, k, id: D.id(i), off, pts, ms, to: timedOut });
-    st.startedAt = null;
-    st.pending = true;
-    save();
-    Frog.react(off, pts, timedOut);
-    revealStep();
-  };
-  document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); submit(false); });
-
+// Runs the fuse for `seconds` from `since`, calls onTimeout once at zero.
+function runTimer(since, seconds, onTimeout) {
   const fill = document.getElementById('timerFill'), num = document.getElementById('timerNum'), timer = document.getElementById('timer');
+  let warned = false;
   const frame = () => {
-    const left = Math.max(0, SECONDS - (Date.now() - st.startedAt) / 1000);
-    fill.style.transform = `scaleX(${left / SECONDS})`;
-    num.textContent = `0:${String(Math.ceil(left)).padStart(2, '0')}`;
+    if (!document.body.contains(timer)) return;
+    const left = Math.max(0, seconds - (Date.now() - since) / 1000);
+    fill.style.transform = `scaleX(${left / seconds})`;
+    const s = Math.ceil(left);
+    num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     timer.classList.toggle('urgent', left <= 10);
     if (left <= 10 && !warned) { warned = true; Frog.panic(); }
-    if (left <= 0) return submit(true);
+    if (left <= 0) { tick = null; return onTimeout(); }
     tick = requestAnimationFrame(frame);
   };
   frame();
+}
+const timerHTML = seconds => `<div class="deadline" id="timer"><div class="fuse"><div class="fuse-fill" id="timerFill"></div></div><span class="deadline-num" id="timerNum">${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}</span></div>`;
+
+// Points for the non-slider questions.
+const decadePoints = (dec, actual) => {
+  if (dec == null) return 0;
+  const steps = Math.abs(dec - Math.floor(+actual.slice(0, 4) / 10) * 10) / 10;
+  return steps === 0 ? MAX_POINTS : steps === 1 ? 70 : 0;
+};
+// Days from the answer to the nearest day of the chosen decade (0 when right).
+const decadeOff = (dec, actual) => {
+  const lo = `${dec}-01-01`, hi = `${dec + 9}-12-31`;
+  return actual < lo ? daysOff(lo, actual) : actual > hi ? daysOff(hi, actual) : 0;
+};
+// Sort: each headline earns 50 points for every other headline it is correctly ordered against (4 pairs).
+// Headlines from the same day count as right either way. Five perfect = 1,000.
+function sortPoints(placed, dates) {
+  return placed.map((_, k) => {
+    let right = 0;
+    for (let j = 0; j < placed.length; j++) {
+      if (j === k) continue;
+      const before = placed[k] < placed[j], earlier = dates[k] < dates[j];
+      if (dates[k] === dates[j] || before === earlier) right++;
+    }
+    return right * 50;
+  });
+}
+
+async function play() {
+  stopTimer();
+  const n = puzzleNumber();
+  const key = 'dash:' + n;
+  const slots = puzzleFor(n); // the edition's headlines in scheduled order
+  const st = store(key) || { guesses: [], startedAt: null, done: false, pending: false };
+  // A game started before experiments existed finishes as classic.
+  if (!st.v) st.v = st.guesses.length || st.done ? 'classic' : EXP.v;
+  const V = variantOf(st);
+  if (!st.perm) st.perm = V.sort ? slots.map((_, k) => k) : Experiment.order(V, slots.map((_, k) => k), k => headline(slots[k]));
+  const ids = st.perm.map(k => slots[k]);
+  const rounds = Experiment.roundsOf(V);
+  const save = () => store(key, st);
+  const total = () => st.guesses.reduce((t, g) => t + g.pts, 0);
+  const header = (label, k) => `<div class="storybar"><span class="kicker">${label}</span><span class="tally">${k == null ? '' : `${total()} pts`}</span></div>`;
+  const base = k => ({ n, v: st.v, k: st.perm[k], pos: k, id: D.id(ids[k]) });
+
+  if (st.done) return results();
+  if (st.pending) return V.sort ? sortReveal() : revealStep();
+  if (V.sort) return sortRound();
+
+  // Ask the current story. The start time is saved, so a reload does not reset the clock.
+  const k = st.guesses.length, i = ids[k], R = { t: 'date', ...rounds[k] };
+  if (!st.startedAt) { st.startedAt = Date.now(); save(); if (k === 0) track('start', { n, v: st.v }); }
+  const actual = (await reveal(i)).date; // only used to build the question; not shown until after the guess
+  const prev = R.t === 'before' && k > 0 ? { text: headline(ids[k - 1]), date: (await reveal(ids[k - 1])).date } : null;
+  if (R.t === 'before' && !prev) R.t = 'date';
+  let use = {};
+  let question = '';
+  if (R.t === 'date') {
+    const win = R.win ? Experiment.window(R.win, n, D.id(i), actual, FULL_RANGE) : FULL_RANGE;
+    setRange(win);
+    question = (R.win ? `<p class="clue">Clue: it ran between <b>${win.min.slice(0, 4)}</b> and <b>${win.max.slice(0, 4)}</b>.</p>` : '')
+      + pickerHTML('File it', timerHTML(SECONDS));
+  } else if (R.t === 'decade') {
+    question = `<div class="ask"><p class="ask-q">Which decade?</p><div class="choices">${Experiment.decades(n, D.id(i), actual, FULL_RANGE)
+      .map(d => `<button class="btn ghost choice" type="button" data-a="${d}">${d}s</button>`).join('')}</div>${timerHTML(SECONDS)}</div>`;
+  } else {
+    question = `<div class="ask"><p class="ask-q">Did it run before or after this one?</p>
+      <blockquote class="prev">${esc(prev.text)}<span>${fmt(prev.date)}</span></blockquote>
+      <div class="choices two"><button class="btn ghost choice" type="button" data-a="before">Before</button><button class="btn ghost choice" type="button" data-a="after">After</button></div>${timerHTML(SECONDS)}</div>`;
+  }
+  app.innerHTML = `<article class="desk">
+    ${header(`${k + 1} / 5`, k)}
+    <h1 class="story">${esc(headline(i))}</h1>
+    ${question}
+  </article>`;
+  if (R.t === 'date') use = wirePicker(midDate());
+
+  let submitted = false;
+  const submit = async (timedOut, answer) => {
+    if (submitted) return;
+    submitted = true;
+    stopTimer();
+    const ms = Math.round(Math.min(SECONDS * 1000, Date.now() - st.startedAt));
+    let g = null, off = null, pts = 0;
+    if (R.t === 'date') {
+      g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
+      off = daysOff(g, actual);
+      pts = points(off, n, actual);
+    } else if (!timedOut) {
+      g = answer;
+      if (R.t === 'decade') { g = +answer; off = decadeOff(g, actual); pts = decadePoints(g, actual); }
+      else {
+        const right = actual === prev.date || (answer === 'before') === (actual < prev.date);
+        off = right ? 0 : daysOff(actual, prev.date);
+        pts = right ? MAX_POINTS : 0;
+      }
+    }
+    st.guesses.push({ g, off, pts, timedOut, t: R.t });
+    track('guess', { ...base(k), kind: R.t, win: R.win || 0, a: actual, g, off, pts, ms, to: timedOut,
+      fame: Experiment.famousCount(headline(i)), ...use });
+    st.startedAt = null;
+    st.pending = true;
+    save();
+    Frog.react(off ?? 1e5, pts, timedOut);
+    revealStep();
+  };
+  if (R.t === 'date') document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); submit(false); });
+  else app.querySelectorAll('.choice').forEach(b => b.addEventListener('click', () => submit(false, b.dataset.a)));
+  runTimer(st.startedAt, SECONDS, () => submit(true));
+
+  function verdictLine(g) {
+    if (g.timedOut && g.t !== 'date') return `${square(g)} Out of time`;
+    if (g.t === 'decade') return `${square(g)} You said the ${g.g}s`;
+    if (g.t === 'before') return `${square(g)} ${g.pts ? 'Right' : 'Wrong'}: it ran ${g.g === 'before' ? (g.pts ? 'before' : 'after') : (g.pts ? 'after' : 'before')}`;
+    return `${square(g)} ${plural(g.off, 'day')} off`;
+  }
 
   async function revealStep() {
     const k = st.guesses.length - 1, i = ids[k], g = st.guesses[k], r = await reveal(i);
     const last = st.guesses.length === ids.length;
     app.innerHTML = `<article class="desk">
-      ${header(k)}
+      ${header(`${k + 1} / 5`, k)}
       <h1 class="story"><a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(headline(i))}</a></h1>
       <div class="verdict">
-        <div class="stamp ${g.off <= 30 ? 'good' : ''}"><small>${g.timedOut ? 'Too late' : 'Ran on'}</small>${fmtShort(r.date)}</div>
-        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${square(g)} ${plural(g.off, 'day')} off</div></div>
+        <div class="stamp ${g.pts >= 170 ? 'good' : ''}"><small>${g.timedOut ? 'Too late' : 'Ran on'}</small>${fmtShort(r.date)}</div>
+        <div class="verdict-text"><div class="pts">+${g.pts}</div><div class="verdict-line">${verdictLine(g)}</div></div>
       </div>
       <button id="next" class="btn" type="button">${last ? 'Results' : 'Next'}</button>
     </article>`;
@@ -435,16 +537,99 @@ function play() {
     btn.focus({ preventScroll: true });
     btn.onclick = () => {
       st.pending = false;
-      if (last) { st.done = true; save(); recordResult(n, total()); track('finish', { n, score: total(), streak: (store('stats2') || {}).streak || 1 }); }
-      else save();
+      if (last) finish(); else save();
       play();
     };
+  }
+
+  function finish() {
+    st.done = true;
+    save();
+    recordResult(n, total());
+    track('finish', { n, v: st.v, score: total(), streak: (store('stats2') || {}).streak || 1 });
+  }
+
+  // ----- sort: one round, all five headlines -----
+  async function sortRound() {
+    const dates = await Promise.all(ids.map(async i => (await reveal(i)).date));
+    // Everyone starts from the scheduled order (already shuffled), never already solved.
+    if (!st.order) {
+      st.order = ids.map((_, k) => k);
+      const solved = st.order.every((x, j) => !j || dates[st.order[j - 1]] <= dates[x]);
+      if (solved) st.order.reverse();
+    }
+    if (!st.startedAt) { st.startedAt = Date.now(); track('start', { n, v: st.v }); }
+    save();
+    let moves = 0, first = null;
+    const t0 = Date.now();
+    const draw = () => {
+      app.querySelector('#sortList').innerHTML = st.order.map((k, j) => `<li class="sort-item">
+        <span class="sort-num">${j + 1}</span><span class="sort-text">${esc(headline(ids[k]))}</span>
+        <span class="sort-btns"><button type="button" class="nudge" data-j="${j}" data-d="-1" aria-label="Move up" ${j ? '' : 'disabled'}>▲</button>
+        <button type="button" class="nudge" data-j="${j}" data-d="1" aria-label="Move down" ${j < st.order.length - 1 ? '' : 'disabled'}>▼</button></span></li>`).join('');
+    };
+    app.innerHTML = `<article class="desk">
+      ${header('Sort the edition', null)}
+      <p class="ask-q">Put them in order: <b>earliest at the top</b>.</p>
+      <ol class="sort-list" id="sortList"></ol>
+      <div class="foot"><button class="btn" id="fileSort" type="button">File it</button>${timerHTML(Experiment.SORT_SECONDS)}</div>
+    </article>`;
+    draw();
+    app.querySelector('#sortList').addEventListener('click', e => {
+      const b = e.target.closest('button[data-j]');
+      if (!b) return;
+      const j = +b.dataset.j, to = j + +b.dataset.d;
+      if (to < 0 || to >= st.order.length) return;
+      [st.order[j], st.order[to]] = [st.order[to], st.order[j]];
+      moves++; if (first === null) first = Date.now() - t0;
+      save(); draw();
+      app.querySelector(`button[data-j="${to}"][data-d="${b.dataset.d}"]`)?.focus();
+    });
+    let submitted = false;
+    const submit = timedOut => {
+      if (submitted) return;
+      submitted = true;
+      stopTimer();
+      const ms = Math.round(Math.min(Experiment.SORT_SECONDS * 1000, Date.now() - st.startedAt));
+      const placed = ids.map((_, k) => st.order.indexOf(k)); // placed[k] = position the player gave headline k
+      const truth = ids.map((_, k) => dates.filter((d, j) => d < dates[k] || (d === dates[k] && j < k)).length);
+      const pts = sortPoints(placed, dates);
+      st.guesses = ids.map((_, k) => ({ g: placed[k] + 1, off: Math.abs(placed[k] - truth[k]), pts: pts[k], timedOut, t: 'sort' }));
+      ids.forEach((i, k) => track('guess', { ...base(k), pos: placed[k], kind: 'sort', a: dates[k], g: placed[k] + 1, off: st.guesses[k].off,
+        pts: pts[k], ms, to: timedOut, fame: Experiment.famousCount(headline(i)), drags: moves, first }));
+      st.startedAt = null;
+      st.pending = true;
+      save();
+      const sum = pts.reduce((a, b) => a + b, 0);
+      Frog.react(sum >= 900 ? 0 : 1e5, sum / 5, timedOut);
+      sortReveal();
+    };
+    app.querySelector('#fileSort').onclick = () => submit(false);
+    runTimer(st.startedAt, Experiment.SORT_SECONDS, () => submit(true));
+  }
+
+  async function sortReveal() {
+    const answers = await Promise.all(ids.map(reveal));
+    const byDate = ids.map((_, k) => k).sort((a, b) => answers[a].date.localeCompare(answers[b].date) || a - b);
+    app.innerHTML = `<article class="desk">
+      ${header('The right order', null)}
+      <div class="final-score small"><b>+${total()}</b></div>
+      <ol class="clips">${byDate.map(k => {
+        const g = st.guesses[k];
+        return `<li><span class="sq">${square(g)}</span><div><a href="${esc(answers[k].link)}" target="_blank" rel="noopener noreferrer">${esc(headline(ids[k]))}</a>
+          <div class="clip-meta">${fmtShort(answers[k].date)} · you put it #${g.g}${g.off ? '' : ' ✓'}</div></div></li>`;
+      }).join('')}</ol>
+      <button id="next" class="btn" type="button">Results</button>
+    </article>`;
+    document.getElementById('next').onclick = () => { st.pending = false; finish(); play(); };
   }
 
   async function results() {
     const score = total();
     const answers = await Promise.all(ids.map(reveal));
-    const shareText = beat => `Headliner No. ${n} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g)).join('')}\nCan you beat me? ${SITE_URL}?r=share&c=${n}-${score}`;
+    const mode = V.mode ? ` · ${V.mode}` : '';
+    const tag = st.v === 'classic' ? '' : `-${st.v}`;
+    const shareText = beat => `Headliner No. ${n}${mode} · ${score}/1000${beat == null ? '' : ` · beat ${beat}%`}\n${st.guesses.map(g => square(g)).join('')}\nCan you beat me? ${SITE_URL}?r=share&c=${n}-${score}${tag}`;
     const rival = challengeFor(n);
     const vs = rival == null ? '' : `<p class="challenge">${score > rival ? `You beat your friend's <b>${rival}</b>!` : score === rival ? `Dead heat with your friend's <b>${rival}</b>.` : `Your friend's <b>${rival}</b> holds. Send yours back?`}</p>`;
     let text = shareText(null);
@@ -461,7 +646,7 @@ function play() {
       <div class="row"><button id="shareBtn" class="btn" type="button">Share</button><button class="btn ghost" id="statsBtn2" type="button">Stats</button></div>
       <p class="fine-print">Next in ${untilMidnight()}</p>
     </article>`;
-    fetchCrowd(n, score).then(d => {
+    fetchCrowd(n, score, st.v).then(d => {
       const box = document.getElementById('crowd');
       if (!box) return;
       box.innerHTML = crowdHTML(d, score);
@@ -473,7 +658,7 @@ function play() {
     document.getElementById('shareBtn').onclick = async e => {
       const btn = e.currentTarget;
       const native = Boolean(navigator.share && matchMedia('(pointer:coarse)').matches);
-      track('share', { n, how: native ? 'native' : 'copy' });
+      track('share', { n, v: st.v, how: native ? 'native' : 'copy' });
       try {
         if (native) await navigator.share({ text });
         else { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
@@ -667,6 +852,7 @@ fetch('data/headlines.json')
     D = loadData(d);
     // Editions before the wider data keep their 2012-2022 slider.
     setRange(puzzleNumber() >= GENTLE_FROM ? D.range : null);
+    FULL_RANGE = { min: MIN_DATE, max: MAX_DATE };
     if (D.attribution.length) {
       CREDITS = D.attribution.join(' · ');
     }
