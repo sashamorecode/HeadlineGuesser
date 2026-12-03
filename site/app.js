@@ -109,13 +109,21 @@ function untilMidnight() {
 
 // ---------- scoring ----------
 const daysOff = (g, actual) => Math.round(Math.abs(Date.parse(g) - Date.parse(actual)) / 864e5);
-// From edition No. 3 (2 Dec 2026) scoring is gentler, since headlines span 1840 to today:
-// points halve about every 2.8 years off (1 year = 156, 3 years = 94, 10 years = 16).
-// Earlier editions keep the old rule (zero at 3 years off) so their scores stay comparable.
-const GENTLE_FROM = 3;
-const points = (off, n) => n >= GENTLE_FROM
-  ? Math.round(MAX_POINTS * Math.exp(-off / 365.25 / 4))
-  : Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095));
+// Scoring rules by edition, so each edition's scores stay comparable on its own bell curve.
+//   No. 1-2: zero at 3 years off.
+//   No. 3-4: points halve about every 2.8 years off (1 year = 156, 3 years = 94, 10 years = 16).
+//   No. 5+ (4 Dec 2026): same curve, but the tolerance widens with the headline's age, since a few
+//     years matter less in 1860 than in 2020. Scale = 4 years + 6% of the headline's age.
+//     A recent story barely changes; a 1900 story 10 years off gets 84 instead of 16,
+//     and being off by decades still scores low (1846 story, 40 years off = 13).
+const GENTLE_FROM = 3, AGED_FROM = 5;
+const YEAR_MS = 365.25 * 864e5;
+const editionTime = n => Date.UTC(...LAUNCH) + (n - 1) * 864e5;
+const points = (off, n, actual) => {
+  if (n < GENTLE_FROM) return Math.round(MAX_POINTS * Math.max(0, 1 - off / 1095));
+  const age = n >= AGED_FROM && actual ? Math.max(0, (editionTime(n) - Date.parse(actual)) / YEAR_MS) : 0;
+  return Math.round(MAX_POINTS * Math.exp(-off / 365.25 / (4 + 0.06 * age)));
+};
 const square = g => g.pts >= 170 ? '🟩' : g.pts >= 110 ? '🟨' : g.pts >= 40 ? '🟧' : '🟥';
 
 // ---------- masthead ----------
@@ -369,13 +377,14 @@ function play() {
     stopTimer();
     const g = document.getElementById('d').value || dateOf(+document.getElementById('slider').value);
     const ms = Math.round(Math.min(SECONDS * 1000, Date.now() - st.startedAt));
-    const off = daysOff(g, (await reveal(i)).date);
-    st.guesses.push({ g, off, pts: points(off, n), timedOut });
-    track('guess', { n, k, id: D.id(i), off, pts: points(off, n), ms, to: timedOut });
+    const actual = (await reveal(i)).date;
+    const off = daysOff(g, actual), pts = points(off, n, actual);
+    st.guesses.push({ g, off, pts, timedOut });
+    track('guess', { n, k, id: D.id(i), off, pts, ms, to: timedOut });
     st.startedAt = null;
     st.pending = true;
     save();
-    Frog.react(off, timedOut);
+    Frog.react(off, pts, timedOut);
     revealStep();
   };
   document.getElementById('f').addEventListener('submit', e => { e.preventDefault(); submit(false); });
@@ -580,8 +589,9 @@ const Frog = (() => {
     busy = false;
   }
 
-  function react(off, timedOut) {
-    el.dataset.mood = timedOut ? 'panic' : off <= 30 ? 'happy' : off <= 730 ? 'calm' : 'sad';
+  function react(off, pts, timedOut) {
+    // Mood follows the points (matching the share squares), so a near miss on an old story still pleases him.
+    el.dataset.mood = timedOut ? 'panic' : off <= 30 || pts >= 170 ? 'happy' : pts >= 110 ? 'calm' : 'sad';
     if (!timedOut && off <= 7) jump(3, 60);
     else if (!timedOut && off <= 30) jump(2);
     setTimeout(() => { el.dataset.mood = 'calm'; }, 3500);
