@@ -14,9 +14,9 @@ Headliner is a static site plus one small serverless function for the score curv
 | --- | --- |
 | `index.html`, `style.css` | Page and styles |
 | `app.js` | Game logic: daily edition, timer, date picker, sharing, stats, and Scoop the frog |
-| `data/headlines.json` | 7,888 headlines with hidden answers, plus 1,500 precomputed daily puzzles |
+| `data/headlines.json` | About 3,600 graded, playable headlines with hidden answers, plus the daily puzzles |
 
-- **Daily puzzle**: puzzle #1 is 30 Nov 2026. The puzzle number is the days since then, in the player's local time. Each puzzle has one headline from each of five different years.
+- **Daily puzzle**: puzzle #1 is 30 Nov 2026. The puzzle number is the days since then, in the player's local time. Each puzzle has five headlines from five different years: three easy, well-known ones and two medium ones, easiest first (see **Difficulty grades** below).
 - **Stats and streaks** are kept in the player's browser (localStorage). Daily progress and each headline's start time are saved, so reloading neither resets the 30-second clock nor gives a second try.
 - **Answers are hidden**: dates and article links are encoded in the data file and only decoded to check an answer or to reveal it after the round. Links are hidden too, because HuffPost link ids contain a timestamp. Records are shuffled so their position gives nothing away. A determined player can still decode the file in dev tools, as with any game that runs fully in the browser, but that only affects their own stats.
 
@@ -73,6 +73,17 @@ python3 -m unittest discover -s tests        # offline tests
 ```
 
 Each run keeps every existing headline and every puzzle up to tomorrow, adds new headlines, and reschedules later days. Each day mixes five eras (pre-1900, 1900 to 1945, 1946 to 1999, 2000 to 2014, 2015 on) from five different years. Dates and links are hidden in each item's `x` field until the player has guessed. GDELT (often rate-limits GitHub's runners) and Guardian/NYT (need keys) fetchers are included but off by default.
+
+## Difficulty grades
+
+Players should recognise what they are guessing, so every headline is graded and the daily puzzles prefer easy, well-known stories.
+
+- `pipeline/grades.json` is the database: one line per headline (about 16,000, sorted easiest first) with `fame` (1-5, how many ordinary adults know the story), `clue` (1-5, how close the headline alone gets you to the year), `topic`, `ok` (0 = garbled, a fragment, a listing or a non-news piece) and `ease = (2*fame + clue)/3`. `note` marks a hand veto and `fix` a cleaned-up headline. The grading rubric is stored in the file. There are no dates in it, since this repo is public.
+- The grades came from 54 Claude Haiku agents working in parallel, 300 headlines each, then a hand review of the easy tier and of every headline scheduled for the next four months.
+- `pipeline/curated/famous_events.tsv` holds 169 hand-picked famous events from 1840 to 1963 (Lincoln, the Titanic, Pearl Harbor, the moon race...), because the scraped papers from those years are almost all local news nobody can place. They link to Wikipedia.
+- The build drops headlines with `ok = 0`, `ease` under 3, or a printed year within 2 of the answer, which took the game file from 5.5 MB to 1.3 MB. Each kept headline gets `lvl` (1 easy, 2 medium) for future experiments.
+- Each day gets 3 easy (`ease` 4 or more) and 2 medium (3.34 to 4) headlines from years at least 3 apart, spread across eras, with no two about the same person or story and no story repeated within three weeks.
+- New headlines from a refresh have no grade. They stay in the file but are only scheduled if the graded pool runs dry. `--ungraded new.tsv` lists them for the next grading round. To re-apply grades without fetching anything: `python3 pipeline/fetch_headlines.py --reschedule` (puzzles up to tomorrow never change; `--keep-until YYYY-MM-DD` protects more days).
 
 ## Deploy
 

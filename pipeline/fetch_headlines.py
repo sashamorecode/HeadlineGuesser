@@ -605,7 +605,7 @@ def wikitext_to_text(t: str) -> str:
 def event_to_headline(text: str) -> str:
     """Turn "Topic: Something happens, killing 12; more detail." into a
     headline-length line."""
-    text = text.strip(" .")
+    text = re.sub(r"^\d{1,2}\s*[–-]\s+", "", text.strip(" ."))  # "15 – ..." left over from date ranges
     m = re.match(r"^([^:]{3,60}):\s+(.{25,})$", text)
     if m:
         text = m.group(2)
@@ -784,6 +784,95 @@ def convert_v1(raw: dict, keep_until: dt.date) -> tuple[list[dict], dict]:
     return records, {"items": list(items.values()), "daily": daily}
 
 
+
+# --------------------------------------------------------------------------
+# Hand-picked famous events (pipeline/curated/famous_events.tsv). The scraped
+# sources before 1964 are mostly OCR'd local news nobody can place, so these
+# give old eras headlines people have actually heard of.
+
+CURATED_FILE = Path(__file__).parent / "curated" / "famous_events.tsv"
+
+
+def load_curated(path: Path, today: dt.date) -> list[dict]:
+    out = []
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        date, headline, article = line.split("\t")
+        if date >= today.isoformat():
+            continue
+        out.append({"headline": headline, "date": date,
+                    "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(article.replace(" ", "_")),
+                    "image": "", "credit": "Wikipedia", "source": "editors", "section": ""})
+    return out
+
+
+# --------------------------------------------------------------------------
+# Difficulty grades (pipeline/grades.json).
+#
+# Every headline was graded by a model against the rubric stored in that file:
+#   fame 1-5  how many ordinary adults would recognise the story
+#   clue 1-5  how close the headline alone lets you get to the year
+#   topic     politics, war, disaster, ...
+#   ok 0/1    0 = garbled, a fragment, a listing, an opinion piece, ...
+# ease = (2 * fame + clue) / 3, so 5 is the easiest. Items are keyed by id,
+# with no dates (the repo is public). The daily schedule prefers easy items.
+
+GRADES_FILE = Path(__file__).with_name("grades.json")
+MIN_EASE = 3.0      # below this an item is dropped from the game file
+EASY, MEDIUM = 4.0, 3.34
+YEAR_RE = re.compile(r"\b(1[89]\d\d|20[0-4]\d)\b")
+
+
+def ease_of(g: dict) -> float:
+    return round((2 * g["fame"] + g["clue"]) / 3, 2)
+
+
+def level_of(ease: float) -> int:
+    """1 = easy, 2 = medium, 3 = hard (shown to no one, handy for experiments)."""
+    return 1 if ease >= EASY else 2 if ease >= MEDIUM else 3
+
+
+def load_grades(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text()).get("items", {})
+
+
+def gives_year_away(headline: str, date: str) -> bool:
+    """True when the headline prints a year within 2 of the answer."""
+    y = int(date[:4])
+    return any(abs(int(m) - y) <= 2 for m in YEAR_RE.findall(headline))
+
+
+def playable(g: dict | None, headline: str, date: str) -> bool:
+    return bool(g) and g.get("ok") == 1 and ease_of(g) >= MIN_EASE and not gives_year_away(headline, date)
+
+
+# Words that say nothing about which story a headline is about. Everything
+# else (names, places, events) counts when checking two headlines for overlap.
+GENERIC = set("""
+with after says from that about first house over will court people have against what more could this
+should calls would into during time world won't their still just call vote they claims years before
+back like million americans announces than know release year want most week plan take speech city
+don't support think even stop it's takes held because other video make been following makes last
+here's right under being when didn't while released show said can't need help news warns lawmakers
+political comments wants doesn't he's report former president united states national state new says
+morning email tuesday's monday's wednesday's thursday's friday's huffpollster government general
+secretary minister prime leader party elected becomes begins killing killed launches wins second
+officials office department chief deal response between some union military security american
+women family country administration rally fire death order history rights office times
+""".split())
+
+
+def story_tokens(headline: str) -> frozenset[str]:
+    words = {w.lower().strip("'’").removesuffix("'s").removesuffix("’s")
+             for w in re.findall(r"[A-Za-z][A-Za-z'’.]{2,}", headline)}
+    return frozenset(w for w in words if len(w) >= 4 and w not in GENERIC)
+
+
 # --------------------------------------------------------------------------
 # Output
 
@@ -811,18 +900,24 @@ def unseal(item: str, blob: str) -> dict:
 
 
 def build_output(records: list[dict], rng: random.Random, today: dt.date,
-                 previous: dict | None = None, days_ahead: int = 120) -> dict:
+                 previous: dict | None = None, days_ahead: int = 120,
+                 grades: dict | None = None, keep_until: dt.date | None = None) -> dict:
     """Assemble the client JSON.
 
     previous: the last headlines.json. All its headlines are carried over (the
     pool only grows), and its puzzles up to tomorrow are kept exactly, so a
     refresh never changes a day anyone, in any time zone, may have played.
     Later days are rescheduled so new headlines show up straight away.
+
+    grades: pipeline/grades.json items. When given, headlines graded
+    unplayable are left out of the file (unless a kept day uses them), each
+    graded item gets "lvl" (1 easy, 2 medium, 3 hard), and the schedule
+    prefers easy, well-known headlines.
     """
     previous = previous or {}
     seen_ids, seen_text = set(), set()
     items = []
-    keep_until = (today + dt.timedelta(days=1)).isoformat()
+    keep_until = (keep_until or today + dt.timedelta(days=1)).isoformat()
     old_daily = {d: ids for d, ids in (previous.get("daily") or {}).items() if d <= keep_until}
     for it in previous.get("items") or []:
         if it["id"] not in seen_ids:
@@ -845,10 +940,26 @@ def build_output(records: list[dict], rng: random.Random, today: dt.date,
                 "c": rec["credit"], "s": rec["section"],
             }),
         })
+    if grades:
+        kept = {i for ids in old_daily.values() for i in ids}
+        curated = []
+        for it in items:
+            g = grades.get(it["id"])
+            if g and g.get("fix"):
+                it["headline"] = g["fix"]
+            date = unseal(it["id"], it["x"])["d"]
+            if g is None or playable(g, it["headline"], date) or it["id"] in kept:
+                if g:
+                    it["lvl"] = level_of(ease_of(g))
+                curated.append(it)
+        items = curated
     # Shuffle so the file's order says nothing about dates.
     rng.shuffle(items)
     dates = [unseal(it["id"], it["x"])["d"] for it in items]
-    daily = extend_daily(items, dates, old_daily, today, days_ahead)
+    if grades:
+        daily = extend_daily_graded(items, dates, old_daily, today, days_ahead, grades)
+    else:
+        daily = extend_daily(items, dates, old_daily, today, days_ahead)
     return {
         "version": 1,
         "generated": today.isoformat(),
@@ -861,6 +972,7 @@ def build_output(records: list[dict], rng: random.Random, today: dt.date,
             "amstories": "American Stories dataset (Dell et al., 2023), from Library of Congress Chronicling America scans",
             "wikipedia": "Wikipedia year articles, CC BY-SA 4.0",
             "gdelt": "Headlines via the GDELT Project",
+            "editors": "Famous events picked by the Headliner editors, details from Wikipedia (CC BY-SA 4.0)",
         }.items() if any(it["source"] == k for it in items)},
         "count": len(items),
         "items": items,
@@ -922,6 +1034,90 @@ def extend_daily(items: list[dict], dates: list[str], old_daily: dict, today: dt
     return daily
 
 
+def extend_daily_graded(items: list[dict], dates: list[str], old_daily: dict, today: dt.date,
+                        days_ahead: int, grades: dict, per_day: int = 5) -> dict:
+    """Like extend_daily, but picks by difficulty grade.
+
+    Each day gets 3 easy headlines and 2 medium ones (falling back to easy,
+    then hard, then ungraded when a tier runs dry), from 5 different years at
+    least 3 years apart, spread across eras, with no two about the same
+    story or person, no topic more than twice, and no story repeated within
+    3 weeks. The easiest headline goes first so every round opens with a win.
+    """
+    daily = dict(sorted(old_daily.items()))
+    used = {i for ids in daily.values() for i in ids}
+    pool = []
+    for it, d in zip(items, dates):
+        if it["id"] in used:
+            continue
+        g = grades.get(it["id"])
+        y = int(d[:4])
+        era = next(k for k, (lo, hi) in enumerate(ERAS) if lo <= y <= hi)
+        if g is None:
+            tier, ease, topic = 3, 2.5, "other"
+        elif playable(g, it["headline"], d):
+            ease, topic = ease_of(g), g.get("topic", "other")
+            tier = 0 if ease >= EASY else 1 if ease >= MEDIUM else 2
+        else:
+            continue
+        pool.append({"id": it["id"], "year": y, "era": era, "tier": tier, "ease": ease,
+                     "topic": topic, "tok": story_tokens(it["headline"])})
+    pool.sort(key=lambda p: p["id"])  # deterministic, independent of file order
+    # Eras with few easy headlines (the 1800s) shouldn't run dry in a month,
+    # and the huge 2015+ pool shouldn't fill every day: weight by sqrt(size).
+    size = [sum(1 for p in pool if p["era"] == k and p["tier"] <= 1) or 1 for k in range(len(ERAS))]
+    era_w = [s ** 0.5 / s for s in size]
+    recent: list[tuple[dt.date, frozenset[str]]] = []
+
+    start = today
+    if daily:
+        start = max(start, dt.date.fromisoformat(max(daily)) + dt.timedelta(days=1))
+    day = start
+    while day <= today + dt.timedelta(days=days_ahead):
+        rng = random.Random(f"daily:{day.isoformat()}")
+        recent = [(d, t) for d, t in recent if (day - d).days <= 21]
+        picks: list[dict] = []
+
+        def fits(p: dict, strict: int) -> bool:
+            if any(abs(p["year"] - q["year"]) < (3 if strict >= 1 else 1) for q in picks):
+                return False
+            if any(p["tok"] & q["tok"] for q in picks):
+                return False
+            if strict >= 2 and sum(q["topic"] == p["topic"] for q in picks) >= 2:
+                return False
+            if strict >= 2 and any(len(p["tok"] & t) >= 2 for _, t in recent):
+                return False
+            return True
+
+        for want in (0, 0, 0, 1, 1):
+            choice = None
+            for strict in (2, 1, 0):
+                for tier in [want] + [t for t in (0, 1, 2, 3) if t != want]:
+                    cands = [p for p in pool if p["tier"] == tier and fits(p, strict)]
+                    if cands:
+                        eras_today = [q["era"] for q in picks]
+                        weights = [era_w[p["era"]] * (0.15 ** eras_today.count(p["era"])) * p["ease"] ** 2
+                                   for p in cands]
+                        choice = rng.choices(cands, weights)[0]
+                        break
+                if choice:
+                    break
+            if not choice:
+                break
+            picks.append(choice)
+            pool.remove(choice)
+        if len(picks) < per_day:
+            log(f"Ran out of unused headlines at {day}")
+            break
+        picks.sort(key=lambda p: -p["ease"])
+        rest = picks[1:]
+        rng.shuffle(rest)
+        daily[day.isoformat()] = [p["id"] for p in [picks[0]] + rest]
+        recent += [(day, p["tok"]) for p in picks]
+        day += dt.timedelta(days=1)
+    return daily
+
+
 def main(argv=None) -> int:
     this_year = dt.date.today().year
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -929,7 +1125,7 @@ def main(argv=None) -> int:
     ap.add_argument("--days-ahead", type=int, default=120,
                     help="schedule daily puzzles this many days past today")
     ap.add_argument("--cache", default=".cache/api", help="raw API response cache (keyless); '' disables")
-    ap.add_argument("--sources", default="huffpost,wikinews,amstories,wikipedia",
+    ap.add_argument("--sources", default="huffpost,wikinews,amstories,wikipedia,editors",
                     help="also: gdelt (often rate-limited), guardian,nyt (need GUARDIAN_API_KEY / NYT_API_KEY)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--guardian-from", type=int, default=1999)
@@ -959,11 +1155,23 @@ def main(argv=None) -> int:
     ap.add_argument("--gdelt-days-per-year", type=int, default=30)
     ap.add_argument("--gdelt-per-day", type=int, default=5)
     ap.add_argument("--report", default="", help="write a short build report here")
+    ap.add_argument("--grades", default=str(GRADES_FILE),
+                    help="difficulty grades; '' turns grading off (every headline playable, era-only schedule)")
+    ap.add_argument("--reschedule", action="store_true",
+                    help="fetch nothing: re-apply grades and reschedule days after --keep-until")
+    ap.add_argument("--keep-until", default="",
+                    help="YYYY-MM-DD: puzzles up to this day never change (default: tomorrow)")
+    ap.add_argument("--ungraded", default="",
+                    help="write headlines that have no grade yet to this TSV (id, headline) for the next grading round")
     ap.add_argument("--to", type=int, default=this_year)
     args = ap.parse_args(argv)
 
     today = dt.date.today()
     sources = {s.strip() for s in args.sources.split(",") if s.strip()}
+    if args.reschedule:
+        sources = {"editors"} & sources
+    grades = load_grades(Path(args.grades)) if args.grades else {}
+    keep_until = dt.date.fromisoformat(args.keep_until) if args.keep_until else None
     fetcher = Fetcher(Path(args.cache) if args.cache else None)
     records: list[dict] = []
 
@@ -981,6 +1189,8 @@ def main(argv=None) -> int:
         else:
             records += fetch_nyt(fetcher, key, random.Random(args.seed + 1), args.nyt_from,
                                  args.to, args.nyt_months_per_year, args.nyt_per_month, today)
+    if "editors" in sources:
+        records += load_curated(CURATED_FILE, today)
     if "huffpost" in sources and Path(args.huffpost_file).exists():
         records += load_huffpost(Path(args.huffpost_file), random.Random(args.seed + 2), args.huffpost_per_year)
 
@@ -1017,7 +1227,12 @@ def main(argv=None) -> int:
         log("No headlines collected; not writing output.")
         return 1
 
-    out = build_output(records, random.Random(args.seed + 3), today, previous, args.days_ahead)
+    out = build_output(records, random.Random(args.seed + 3), today, previous, args.days_ahead,
+                       grades=grades or None, keep_until=keep_until)
+    if args.ungraded:
+        rows = [f"{it['id']}\t{it['headline']}" for it in out["items"] if it["id"] not in grades]
+        Path(args.ungraded).write_text("\n".join(rows) + ("\n" if rows else ""))
+        log(f"{len(rows)} headlines have no grade yet; listed in {args.ungraded}")
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     counts: dict[str, int] = {}
