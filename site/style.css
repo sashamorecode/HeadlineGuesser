@@ -230,3 +230,23 @@ input[type=range]{height:clamp(28px,5dvh,40px)}
   .story{font-size:clamp(16px,min(6vw,4dvh),22px)}
   .storybar{padding-bottom:0}
 }
+
+/* experiment versions: clue, multiple choice, before/after, sort */
+.clue{font-family:var(--type);margin:0;padding:6px 10px;border-left:3px solid var(--red);background:rgba(0,0,0,.03)}
+.clue b{color:var(--red)}
+.ask{display:flex;flex-direction:column;gap:14px;background:var(--sheet);border:1px solid var(--hair);padding:16px}
+.ask-q{font-family:var(--type);margin:0;text-transform:uppercase;letter-spacing:.06em;font-size:15px}
+.choices{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.choice{align-self:stretch;justify-content:center;font-size:20px;padding:14px 10px;text-transform:none}
+.choice:hover{background:var(--ink);color:var(--paper)}
+.prev{margin:0;padding:8px 12px;border-left:3px solid var(--ink);font-family:var(--display);font-weight:700;font-size:17px;line-height:1.25}
+.prev span{display:block;font-family:var(--type);font-weight:400;font-size:14px;color:var(--red);margin-top:4px}
+.sort-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sort-item{display:flex;align-items:center;gap:10px;background:var(--sheet);border:1px solid var(--hair);padding:8px 10px}
+.sort-num{font-family:var(--type);color:var(--red);font-size:18px;min-width:1.2ch}
+.sort-text{flex:1;font-family:var(--display);font-weight:700;font-size:16px;line-height:1.25}
+.sort-btns{display:flex;flex-direction:column;gap:4px}
+.sort-btns .nudge{width:40px;padding:4px 0}
+.sort-btns .nudge:disabled{opacity:.25;cursor:default}
+.sort-btns .nudge:disabled:hover{background:transparent;color:var(--ink)}
+.final-score.small b{font-size:40px}

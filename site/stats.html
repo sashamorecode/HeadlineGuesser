@@ -57,6 +57,8 @@
   .good { color: var(--good); } .bad { color: var(--bad); }
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); padding: 6px 9px; font-size: 12px; line-height: 1.35; display: none; z-index: 10; max-width: 240px; }
   details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
+  h3.sub3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 4px; font-weight: normal; }
+  td.about { white-space: normal; text-align: left; min-width: 200px; max-width: 320px; color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -67,6 +69,18 @@
   <div id="err"></div>
 
   <section class="tiles" id="kpis"></section>
+
+  <h2>Experiments: which version of the game works best</h2>
+  <p class="note">Every player is randomly given one version and keeps it (set in <code>site/js/experiments.js</code>). Everyone gets the same five headlines; versions change the order and the kind of question. Retention counts only players who first arrived in this range. ± is a 95% range: when two versions' ranges overlap, the difference could still be luck. Channel filter does not apply here.</p>
+  <div class="card wrap">
+    <label class="muted"><input type="checkbox" id="inv"> Include players who joined on a friend's challenge link (they got the friend's version, not a random one)</label>
+    <p id="verdict"></p>
+    <table id="exp"></table>
+    <h3 class="sub3">Points by round</h3>
+    <p class="note">Average points at each round, out of 200. Hover for share scored 170+, average time, timeouts and how many players touched the controls. Sort is a single round, shown at the position the player put each headline.</p>
+    <table id="expRounds"></table>
+    <p><button id="dl" type="button">Download raw events (CSV)</button> <span class="muted" id="dlNote">Every counted event in this range with all its details: version, headline, true date, guess, error, time, controls used, device, source.</span></p>
+  </div>
 
   <h2>Players per day</h2>
   <p class="note">Unique devices that opened the page, split into first-timers and people coming back.</p>
@@ -105,6 +119,7 @@
   <div class="grid2" id="loyal"></div>
 </main>
 <div id="tip"></div>
+<script src="js/experiments.js"></script>
 <script>
 'use strict';
 const key = new URLSearchParams(location.search).get('key') || '';
@@ -302,6 +317,7 @@ function render() {
       : '<tr><td colspan="10">No games recorded yet (per-question tracking starts with this update).</td></tr>');
 
   renderHeadlines(eds);
+  renderExperiments();
 
   // Audience
   const dims = {};
@@ -336,6 +352,99 @@ function render() {
       <div class="bar"><span>Opened their Stats</span><span>${num(total.stats)}</span></div>
     </div>`;
 }
+
+// ---------- experiments ----------
+let withInvited = false;
+$('inv').onchange = e => { withInvited = e.target.checked; renderExperiments(); };
+const armName = a => (withInvited ? a.replace(/~inv$/, '') : a);
+const useArm = a => withInvited || !a.endsWith('~inv');
+// 95% Wilson interval for a rate.
+function wilson(k, n) {
+  if (!n) return null;
+  const z = 1.96, p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return { p, lo: (c - m) / d, hi: (c + m) / d };
+}
+const rateCI = (k, n) => {
+  const w = wilson(k, n);
+  return w ? `${Math.round(100 * w.p)}%<span class="muted"> ±${Math.round(50 * (w.hi - w.lo))} · ${num(n)}</span>` : '<span class="muted">–</span>';
+};
+function expTotals() {
+  const arms = {};
+  for (const day of Object.values(S.exp || {})) for (const [a, f] of Object.entries(day)) {
+    if (!useArm(a)) continue;
+    const o = arms[armName(a)] = arms[armName(a)] || {};
+    for (const [k, v] of Object.entries(f)) o[k] = (o[k] || 0) + v;
+  }
+  return arms;
+}
+function expRetention(arm, N) {
+  const today = Object.keys(S.days)[0];
+  let size = 0, back = 0;
+  for (const [d, arms] of Object.entries(S.expCohorts || {})) {
+    const age = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+    if (age < N || !(d in S.days)) continue;
+    for (const [a, c] of Object.entries(arms)) if (useArm(a) && armName(a) === arm) { size += c.d0 || 0; back += c['d' + N] || 0; }
+  }
+  return { size, back };
+}
+function renderExperiments() {
+  const arms = expTotals(), V = typeof Experiment !== 'undefined' ? Experiment.VARIANTS : {};
+  const names = [...new Set([...Object.keys(V), ...Object.keys(arms)])].filter(a => arms[a] || V[a.replace(/~inv$/, '')]?.weight);
+  const totalW = Object.values(V).reduce((t, v) => t + (v.retired ? 0 : v.weight || 0), 0);
+  const rows = names.map(a => {
+    const t = arms[a] || {}, v = V[a.replace(/~inv$/, '')] || {};
+    const mean = t.finish ? t.score / t.finish : null;
+    const sd = t.finish > 1 ? Math.sqrt(Math.max(0, (t.score2 - t.finish * mean * mean) / (t.finish - 1))) : null;
+    const ci = sd !== null ? 1.96 * sd / Math.sqrt(t.finish) : null;
+    const r1 = expRetention(a, 1), r3 = expRetention(a, 3), r7 = expRetention(a, 7);
+    return { a, t, v, mean, ci, r1, r3, r7 };
+  });
+  $('exp').innerHTML = `<tr><th>Version</th><th>What it is</th><th>Share of new players</th><th>Visits</th><th>New</th><th>Start %</th><th>Finish %</th><th>Avg score</th><th>Shares / finish</th><th>D1</th><th>D3</th><th>D7</th></tr>` +
+    (rows.length ? rows.map(({ a, t, v, mean, ci, r1, r3, r7 }) => `<tr><td><b>${esc(a)}</b></td><td class="about">${esc(v.about || 'No longer in experiments.js')}</td>
+      <td>${v.retired ? 'retired' : totalW ? Math.round(100 * (v.weight || 0) / totalW) + '%' : '–'}</td>
+      <td>${num(t.visit)}</td><td>${num(t.new)}</td><td>${rateCI(t.start || 0, t.visit || 0)}</td><td>${rateCI(t.finish || 0, t.start || 0)}</td>
+      <td>${mean === null ? '–' : Math.round(mean) + (ci !== null ? `<span class="muted"> ±${Math.round(ci)}</span>` : '')}</td>
+      <td>${rateCI(t.share || 0, t.finish || 0)}</td><td>${rateCI(r1.back, r1.size)}</td><td>${rateCI(r3.back, r3.size)}</td><td>${rateCI(r7.back, r7.size)}</td></tr>`).join('')
+      : '<tr><td colspan="12">No experiment data yet. It starts with the first visit after this update.</td></tr>');
+  const fewest = Math.min(...rows.map(r => r.t.new || 0));
+  $('verdict').innerHTML = !rows.length ? '' : fewest < 100
+    ? `<span class="muted">Too early to call: the smallest version has ${num(fewest)} new players. Differences in D1 retention usually need a few hundred new players per version to show up reliably.</span>`
+    : (() => {
+        const best = rows.filter(r => r.r1.size).map(r => ({ ...r, w: wilson(r.r1.back, r.r1.size) })).sort((x, y) => y.w.p - x.w.p);
+        if (best.length < 2) return '';
+        const clear = best[0].w.lo > best[1].w.hi;
+        return clear ? `<b class="good">${esc(best[0].a)} leads on D1 retention</b> and the gap is bigger than chance.` : `<span class="muted">${esc(best[0].a)} is ahead on D1 retention, but not clearly yet.</span>`;
+      })();
+  $('expRounds').innerHTML = `<tr><th>Version</th>${[1, 2, 3, 4, 5].map(k => `<th>Round ${k}</th>`).join('')}</tr>` +
+    rows.map(({ a, t }) => `<tr><td>${esc(a)}</td>${[0, 1, 2, 3, 4].map(p => {
+      const c = t[`p${p}|n`] || 0;
+      if (!c) return '<td class="muted">–</td>';
+      const avg = (t[`p${p}|pts`] || 0) / c;
+      const tipText = `${num(c)} answers<br>${pct(t[`p${p}|right`] || 0, c)} scored 170+<br>${((t[`p${p}|ms`] || 0) / c / 1000).toFixed(1)}s on average<br>${pct(t[`p${p}|to`] || 0, c)} timed out<br>${pct(t[`p${p}|touched`] || 0, c)} touched the controls, ${((t[`p${p}|moves`] || 0) / c).toFixed(1)} moves each`;
+      return `<td data-tip="${esc(tipText)}">${Math.round(avg)}<span class="meter"><i style="width:${avg / 2}%"></i></span></td>`;
+    }).join('')}</tr>`).join('');
+}
+$('dl').onclick = async () => {
+  const btn = $('dl'), note = $('dlNote');
+  btn.disabled = true;
+  const days = Object.keys(S.days).reverse(), all = [];
+  for (const [j, d] of days.entries()) {
+    note.textContent = `Fetching ${j + 1} of ${days.length} days…`;
+    try {
+      const r = await fetch(`/api/track?log=${d}${key ? '&key=' + encodeURIComponent(key) : ''}`);
+      if (r.ok) all.push(...(await r.json()).rows.map(x => ({ day: d, ...x })));
+    } catch (e) { /* skip the day */ }
+  }
+  const cols = [...all.reduce((set, x) => { Object.keys(x).forEach(k => set.add(k)); return set; }, new Set())];
+  const cell = v => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const csv = [cols.join(','), ...all.map(x => cols.map(c => cell(x[c])).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `headliner-events-${days[0]}-to-${days[days.length - 1]}.csv`;
+  a.click();
+  note.textContent = `${num(all.length)} events downloaded.`;
+  btn.disabled = false;
+};
 
 let hlSort = { k: 'ed', dir: -1 };
 async function renderHeadlines(eds) {
